@@ -68,3 +68,6 @@ dialog h2{font-size:22px;font-weight:800}label{display:block;font-size:14px;font
 input[type=search],select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;padding:0 12px}
 #found button{display:block;width:100%;padding:11px 12px;border-bottom:1px solid var(--line)}#found small{color:var(--mut);display:block}
 .load{padding:70px 0;text-align:center;color:var(--mut)}
+.watch{margin-top:10px}
+.check{display:flex;gap:10px;align-items:center;font-weight:500;font-size:15px;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--sel);flex:none}
+textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--mut);font:12px/1.4 ui-monospace,monospace;padding:10px;margin-top:12px;word-break:break-all;resize:none}

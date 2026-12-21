@@ -1,5 +1,7 @@
 import { RESORTS } from './resorts.js';
-import { PREFS, scoreDay, drivePenalty, verdict, openFactor, h } from './score.js';
+import { PREFS, verdict, h } from './score.js';
+import { dt, fmt, range, ahead, cap, dayScore, rankAll } from './core.js';
+import * as push from './push.js';
 import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -9,31 +11,13 @@ const S = {
   max1: store.get('max1', 150), maxN: store.get('maxN', 240),
 };
 let W, AV = {}, LI = {}, DR, driveErr = false;
-const dt = s => new Date(s + 'T12:00');
-const fmt = (s, o) => dt(s).toLocaleDateString('de-DE', o);
 const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`;
 const cls = s => s >= 65 ? 'g' : s >= 45 ? 'm' : 'b';
 const dates = () => { const t = iso(new Date()); return Object.keys(W.by[RESORTS[0].id]).filter(d => d >= t); };
-const range = (date, n) => Array.from({ length: n }, (_, i) => addDays(date, i));
 
-const ahead = d => Math.round((dt(d) - dt(iso(new Date()))) / 864e5);
-function sc(r, x, d, pref) { // Wetterpunkte mal Anteil offener Anlagen
-  const a = dangerFor(AV, r.id, d) || latestDanger(AV, r.id), s = scoreDay(r, x, d, pref, DR?.[r.id]?.min, a?.max), f = openFactor(LI[r.id], pref, ahead(d));
-  return { ...s, score: Math.round(s.score * f), base: s.score, f };
-}
-function rank(date, n, pref = S.pref) {
-  const max = n > 1 ? S.maxN : S.max1;
-  return RESORTS.map(r => {
-    const drive = DR?.[r.id], days = [];
-    if (drive && drive.min > max) return null;
-    for (const d of range(date, n)) {
-      const x = W.by[r.id][d]; if (!x) return null;
-      days.push({ date: d, d: x, s: sc(r, x, d, pref) });
-    }
-    const raw = days.reduce((a, x) => a + x.s.score, 0) / n;
-    return { r, drive, days, score: Math.max(0, Math.round(raw - (drive ? drivePenalty(drive.min, n) : 0))) };
-  }).filter(Boolean).sort((a, b) => b.score - a.score);
-}
+const ctx = () => ({ W, AV, LI, DR });
+const sc = (r, x, d, pref) => dayScore(ctx(), r, x, d, pref);
+const rank = (date, n, pref = S.pref) => rankAll(ctx(), date, n, pref, n > 1 ? S.maxN : S.max1);
 
 // Merkt sich pro Kalendertag den Sieger, um Umschwünge zu zeigen
 function change(top) {
@@ -68,7 +52,7 @@ function home() {
       <p class="but">${LI[top.r.id] ? 'Heute ' + liftText(LI[top.r.id]) : 'Offene Lifte unbekannt, bitte beim Skigebiet prüfen'}</p>
       <div class="hours" style="--n:${bars.length}" aria-label="Sonne im Tagesverlauf">${bars.map(b => `<div><i style="--p:${Math.round(b[1])}%"></i>${b[0]}</div>`).join('')}</div>
       <p class="note">${S.days === 1 ? 'Sonne je Stunde' : 'Sonne je Tag'} · ${trust(sel.at(-1))}</p>
-    </button>${change(top)}
+    </button>${watchBar(top)}${change(top)}
     ${list.length ? `<h3>Alternativen</h3><div class="list">${list.map((x, i) => row(x, i + 2)).join('')}</div>` : ''}
     ${L.length > 6 ? `<button class="more" data-act="all">${S.all ? 'Weniger zeigen' : `Alle ${L.length} Gebiete zeigen`}</button>` : ''}`;
   }
@@ -84,7 +68,31 @@ function home() {
 }
 const frac = v => v[1] ? `${v[0].toLocaleString('de-DE')} von ${v[1].toLocaleString('de-DE')}` : v[0].toLocaleString('de-DE');
 const liftText = l => !l ? '' : l.lifts ? `${frac(l.lifts)} ${l.note?.includes('zusammen') ? 'Anlagen' : l.lifts[1] ? 'Liften' : 'Lifte'} offen${l.note?.includes('ganze') ? ' (ganze Region)' : ''}` : `${frac(l.slopes)} Pisten offen`;
-const cap = s => s[0].toUpperCase() + s.slice(1);
+// Skitag merken: alles bleibt auf dem Gerät, siehe sw.js
+let WATCH = null, SUB = null;
+const isWatched = () => WATCH && WATCH.date === S.date && WATCH.days === S.days && WATCH.pref === S.pref;
+const dayText = w => fmt(w.date, { weekday: 'short', day: 'numeric', month: 'numeric' }) + (w.days > 1 ? ` (${w.days} Tage)` : '') + `, ${PREFS[w.pref].label}`;
+function watchBar() {
+  if (isWatched()) return `<button class="btn watch" data-act="watch">✓ Skitag gemerkt${SUB ? '' : ', Mitteilungen einrichten'}</button>`;
+  return `<button class="btn watch" data-act="watch">${WATCH ? 'Diesen Skitag statt ' + fmt(WATCH.date, { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' merken' : 'Skitag merken und benachrichtigen'}</button>`;
+}
+async function saveWatch() {
+  const top = rank(S.date, S.days)[0], n = S.days > 1;
+  WATCH = { date: S.date, days: S.days, pref: S.pref, max: n ? S.maxN : S.max1, max1: S.max1, drive: DR, auto: WATCH?.auto || false, last: top && { id: top.r.id, name: top.r.name, score: top.score } };
+  await push.setWatch(WATCH);
+}
+function watchDialog(msg = '') {
+  const el = $('#settings'), w = WATCH; let b;
+  if (!push.supported() || !push.standalone()) b = `<p class="sub">Dein Skitag ist gemerkt. Mitteilungen gehen auf dem iPhone nur, wenn du die App über das Symbol auf dem <b>Home-Bildschirm</b> öffnest (ab iOS 18.4).</p>`;
+  else if (!SUB) b = `<p class="sub">Jeden Morgen gegen 7 Uhr sagt dir dein iPhone, ob die Empfehlung noch gilt. Dein Skitag und dein Startort bleiben auf dem Gerät.</p><div class="btns"><button class="btn p" data-act="subscribe">Mitteilungen erlauben</button></div>`;
+  else b = `<p class="sub">Mitteilungen sind auf diesem Gerät erlaubt. Beim ersten Mal musst du diesen Code einmal an Claude schicken, danach nicht mehr:</p><textarea id="code" readonly rows="4">${esc(push.code(SUB))}</textarea><div class="btns"><button class="btn p" data-act="copy">Code kopieren</button></div>`;
+  el.innerHTML = `<h2>${w ? esc(dayText(w)) : 'Kein Skitag gemerkt'}</h2>${msg ? `<p class="hint">${msg}</p>` : ''}${w ? `${b}
+    <label class="check"><input type="checkbox" id="auto" ${w.auto ? 'checked' : ''}> Danach automatisch den nächsten Samstag beobachten</label>
+    <p class="sub" style="font-size:13.5px">Ohne Haken schalten sich die Mitteilungen am Morgen nach dem Skitag ab. Für den nächsten brauchst du dann einen neuen Code.</p>
+    <div class="btns"><button class="btn" data-act="unwatch">Skitag nicht mehr beobachten</button>` : '<div class="btns">'}<button class="btn" data-act="close">Fertig</button></div>`;
+  if (w) $('#auto').onchange = async e => { WATCH.auto = e.target.checked; await push.setWatch(WATCH); };
+  el.onclose = route; if (!el.open) el.showModal();
+}
 function row(x, i) {
   const a = f => x.days.reduce((q, y) => q + f(y), 0) / x.days.length, fresh = Math.max(...x.days.map(y => y.d.fresh));
   return `<button class="row" data-open="${x.r.id}"><span class="r num">${i}</span><span><b>${esc(x.r.name)}</b><small>${h(a(y => y.d.sun))} h Sonne · ${Math.round(fresh)} cm neu · ${x.drive ? hm(x.drive.min).replace('Std.', 'h') + ' Fahrt' : esc(x.r.region)}${LI[x.r.id] ? `<br>${cap(liftText(LI[x.r.id]))}` : ''}</small></span><span class="s num ${cls(x.score)}">${x.score}</span></button>`;
@@ -136,7 +144,7 @@ function settings() {
 async function drive() { try { DR = await loadDrive(S.start); driveErr = false; } catch { DR = null; driveErr = true; } }
 async function boot(force) {
   if (!W) $('#home').innerHTML = '<p class="load">Wetter für 22 Skigebiete wird geladen …</p>';
-  try { [W, AV, LI] = await Promise.all([loadWeather(force), loadAvalanche(), loadLifts(), drive()]); route(); }
+  try { [W, AV, LI] = await Promise.all([loadWeather(force), loadAvalanche(), loadLifts(), drive(), syncWatch()]); route(); }
   catch { $('#home').innerHTML = '<p class="load">Das Wetter konnte nicht geladen werden.<br><br><button class="btn" data-act="reload">Nochmal versuchen</button></p>'; }
 }
 
@@ -149,8 +157,14 @@ document.addEventListener('click', async e => {
   else if (act === 'back') location.hash = '';
   else if (act === 'less') { S.days--; home(); } else if (act === 'plus') { S.days++; home(); }
   else if (act === 'all') { S.all = !S.all; home(); } else if (act === 'settings') settings();
+  else if (act === 'watch') { if (!isWatched()) await saveWatch(); watchDialog(); }
+  else if (act === 'unwatch') { await push.clearWatch(); WATCH = null; watchDialog(SUB ? 'Morgen früh kommt noch eine letzte Mitteilung, dann ist Ruhe.' : ''); }
+  else if (act === 'subscribe') { try { SUB = await push.subscribe(); watchDialog(); } catch (x) { watchDialog(x.message === 'denied' ? 'Mitteilungen sind nicht erlaubt. Das änderst du unter Einstellungen, Mitteilungen, Skitag.' : 'Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'); } }
+  else if (act === 'copy') { const c = $('#code'); c.select(); try { await navigator.clipboard.writeText(c.value); b.textContent = 'Kopiert'; } catch { b.textContent = 'Bitte von Hand kopieren'; } }
   else if (act === 'close') $('#settings').close(); else if (act === 'reload') { b.textContent = 'Lädt …'; boot(true); }
 });
 addEventListener('hashchange', route);
+async function syncWatch() { WATCH = (await push.getWatch()) || null; SUB = await push.currentSub().catch(() => null); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W && Date.now() - W.at > 3600e3) boot(); });
+push.register();
 boot();

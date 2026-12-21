@@ -1,0 +1,29 @@
+// Hintergrunddienst: bekommt morgens ein leeres Wecksignal und rechnet die Empfehlung auf dem Gerät aus
+import { loadWeather, loadAvalanche, loadLifts } from './api.js';
+import { notice } from './core.js';
+import { dbGet, dbSet, dbDel } from './db.js';
+
+const FALLBACK = { title: 'Skitag', body: 'Neue Prognose ist da. Schau kurz in die App.' };
+async function compute() {
+  const watch = await dbGet('watch');
+  const [W, AV, LI] = watch ? await Promise.all([loadWeather(true), loadAvalanche(), loadLifts()]) : [];
+  return notice(watch, { W, AV, LI });
+}
+async function work(test) {
+  const late = new Promise(r => setTimeout(r, 15000, null)); // Apple gibt nur wenig Zeit
+  let n = await Promise.race([compute().catch(() => null), late]);
+  await self.registration.showNotification((test ? 'Test: ' : '') + (n || FALLBACK).title, { body: (n || FALLBACK).body, icon: 'icon-180.png', tag: 'skitag', lang: 'de', data: { url: self.registration.scope } });
+  if (n && !test) {
+    if (n.watch) await dbSet('watch', n.watch); else await dbDel('watch');
+    if (n.stop) { const s = await self.registration.pushManager.getSubscription(); await s?.unsubscribe(); }
+  }
+  return n;
+}
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('push', e => { let test = e.notification?.title === 'Skitag-Test'; try { test ||= !!e.data.json().test; } catch { /* Apple liefert statt data evtl. nur notification */ } e.waitUntil(work(test)); });
+self.addEventListener('message', e => { if (e.data === 'probe') e.waitUntil(compute().then(n => e.ports[0].postMessage(n), x => e.ports[0].postMessage({ error: String(x) }))); });
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(c => c[0] ? c[0].focus() : self.clients.openWindow(self.registration.scope)));
+});

@@ -1,0 +1,19 @@
+name: Morgenmitteilung
+on:
+  schedule:
+    - cron: '52 5 * * *'   # 6:52 Uhr Winterzeit, GitHub startet manchmal später
+  workflow_dispatch:
+    inputs: { test: { description: 'Testnachricht', type: boolean, default: true } }
+permissions: { contents: read }
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pywebpush==2.5.0
+      - run: /tmp/v/bin/python tools/send.py
+        env:
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          PUSH_SUBS: ${{ secrets.PUSH_SUBS }}
+          TEST: ${{ inputs.test && '1' || '0' }}
