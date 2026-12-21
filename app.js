@@ -201,7 +201,7 @@ function tipsCard(r, d, s) {
     box.innerHTML = `${R.fog ? '<p class="sub" style="font-size:14px;margin-bottom:6px">Heute ist die Sicht schlecht, deshalb stehen tiefe Runden vorn.</p>' : ''}
       <ol class="way tips">${R.list.map((p, i) => `<li><span class="ic">${i + 1}</span><span><small class="when">${label(p, i)}</small><b>${esc(p.c.name)}</b>${p.c.diffs.map(x => ` <i class="tag t-${x}">${icon[x]}</i>`).join('')}
         <br><span class="sub" style="font-size:14px">${p.c.bot.toLocaleString('de-DE')} bis ${p.c.top.toLocaleString('de-DE')} m${p.c.names.length ? ' · ' + esc(p.c.names.slice(0, 3).join(', ')) : ''}</span>
-        ${p.why.length ? `<br><span style="font-size:14px">${esc(cap(p.why.slice(0, 3).join(', ')))}.</span>` : ''}</span><small>Runde ca. ${p.c.lap} Min</small></li>`).join('')}</ol>
+        ${p.why.length ? `<br><span style="font-size:14px">${esc(cap(p.why.slice(0, 3).join(', ')))}.</span>` : ''}<br><small>Eine Runde dauert etwa ${p.c.lap} Minuten</small></span></li>`).join('')}</ol>
       <p class="sub" style="font-size:13.5px">Eine Runde heißt: mit dem Lift hoch und auf einer der Pisten wieder zur Talstation des Lifts. ${R.any ? 'Was laut Skigebiet heute zu ist, ist rausgenommen.' : 'Ob alles offen ist, weiß die App für dieses Gebiet nicht.'} ${S.pref === 'park' ? 'Snowparks sind in den Kartendaten nicht eingezeichnet, deshalb gelten die Tipps für die Pisten. ' : ''}Hangrichtung und Höhe stammen aus OpenStreetMap.</p>`;
   });
   return `<h3 id="tips">Empfohlene Runden</h3><div class="card" id="tipbox"><p class="sub" style="font-size:14px">Pistenplan wird geladen …</p></div>`;

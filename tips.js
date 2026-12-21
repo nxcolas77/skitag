@@ -28,7 +28,8 @@ export function circuits(N, st = { closed: new Set(), known: new Set() }) {
     let x = 0, y = 0; R.forEach(r => { x += Math.sin(rad(r.a.deg)) * r.a.len; y += Math.cos(rad(r.a.deg)) * r.a.len; });
     const deg = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360, mix = Math.hypot(x, y) / len;
     const diffs = [...new Set(R.map(r => r.f[3]).filter(Boolean))].sort((a, b) => RANK[a] - RANK[b]);
-    const names = [...new Set(R.filter(r => r.f[1] || r.f[2]).sort((a, b) => b.a.len - a.a.len).map(r => r.f[1] ? (r.f[2] ? `${r.f[2]} ${r.f[1]}` : r.f[1]) : `Nr. ${r.f[2]}`))].filter((x, i, a) => !/^Nr\. /.test(x) || !a.some(y => y.startsWith(x.slice(4) + ' ')));
+    const seen = new Set(), names = [];  // je Piste einmal, am längsten Stück zuerst
+    R.filter(r => r.f[1] || r.f[2]).sort((a, b) => b.a.len - a.a.len).forEach(r => { const k = r.f[1] || r.f[2]; if (seen.has(k)) return; seen.add(k); names.push(r.f[1] || `Nr. ${r.f[2]}`); });
     const runMin = R.length ? Math.max(...R.map(r => sec[r.j] || 0)) : 0;
     return { li, name: L[1] || 'Lift ohne Namen', type: L[3], top: top[2] || 0, bot: bot[2] || 0, vert: (top[2] || 0) - (bot[2] || 0),
       liftClosed: st.closed.has(li), liftKnown: st.known.has(li), runs: open, allRuns: runs, diffs, names, deg, mix, km: len / 1000,

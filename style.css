@@ -93,3 +93,4 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 .tag{font-style:normal;font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;color:#fff;white-space:nowrap}.t-blau{background:#3b82f6}.t-rot{background:#ef4444}.t-schwarz{background:#111}.t-route{background:#f59e0b}
 .sketch{width:100%;height:auto;margin-top:8px;background:#f4f7f9;border-radius:14px}
 .tips .ic{font-weight:700;color:var(--mut);font-size:15px}.tips .when{display:block;text-transform:uppercase;letter-spacing:.04em;font-size:11.5px}
+.tips li{grid-template-columns:22px 1fr}
