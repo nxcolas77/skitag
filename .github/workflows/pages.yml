@@ -9,7 +9,7 @@ concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v7
       - name: Letzten Liftstand holen, dann neu abrufen
@@ -27,4 +27,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with: { path: site }
       - id: d
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Kurz warten, falls GitHub gerade hakt
+        if: steps.d.outcome == 'failure'
+        run: sleep 45
+      - id: d2
+        if: steps.d.outcome == 'failure'
         uses: actions/deploy-pages@v5
