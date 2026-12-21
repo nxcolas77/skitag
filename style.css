@@ -89,3 +89,6 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 .pl.wide{grid-column:1/-1}
 .passes p{font-size:14.5px;margin:10px 0}.passes .sub{font-size:13px}
 .night{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;margin-top:10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:18px}.night small{font-size:12.5px;color:var(--mut)}.night b{font-size:16px}.night span{font-size:14px;color:var(--mut)}
+.way{list-style:none;margin:10px 0;padding:0}.way li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:15px}.way li:first-child{border-top:0}.way small{color:var(--mut);white-space:nowrap}.way .ic{font-size:18px;line-height:1.2}
+.tag{font-style:normal;font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;color:#fff;white-space:nowrap}.t-blau{background:#3b82f6}.t-rot{background:#ef4444}.t-schwarz{background:#111}.t-route{background:#f59e0b}
+.sketch{width:100%;height:auto;margin-top:8px;background:#f4f7f9;border-radius:14px}

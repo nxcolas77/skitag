@@ -1,0 +1,25 @@
+name: lt
+on: push
+jobs:
+  t:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/test_sw.mjs
+      - run: |
+          python3 tools/lifts.py /tmp/l.json | grep -E "ERR|von"
+          python3 -c "import json;d=json.load(open('/tmp/l.json'));[print(k,len(d[k].get('ll',[])),d[k].get('ll',[])[:12]) for k in ('1eeb56a801','37ee9c6ba5')]"
+      - run: |
+          cat > /tmp/t.mjs <<'X'
+          import fs from 'fs';
+          globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(u.replace(/\?.*/, ''))) });
+          const M = await import(process.cwd() + '/route.js'), S = await import(process.cwd() + '/status.js');
+          const L = JSON.parse(fs.readFileSync('/tmp/l.json'));
+          for (const f of fs.readdirSync('net')) { const id = f.slice(0, 10), N = await M.loadNet('net/' + f.slice(0, -5) === '' ? '' : id);
+            const P = M.places(N); let ok = 0; for (const p of P) if (M.route(N, p.v, N.car)) ok++;
+            const st = S.closedFeatures(N, L[id]); console.log(id, `${ok}/${P.length} Wege`, 'zugeordnet', st.known.size, 'zu', st.closed.size); }
+          X
+          node /tmp/t.mjs
