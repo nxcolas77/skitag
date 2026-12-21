@@ -11,9 +11,9 @@ async function compute() {
 }
 async function work(test) {
   let why = ''; // Grund nur in der Testnachricht zeigen
-  const late = new Promise(r => setTimeout(() => { why ||= 'Zeit abgelaufen'; r(null); }, 15000)); // Apple gibt nur wenig Zeit
+  const late = new Promise(r => setTimeout(() => { why ||= 'Zeit abgelaufen'; r(null); }, 7000)); // Apple bricht nach 10 s ab
   const n = await Promise.race([compute().catch(x => { why = String(x).slice(0, 120); return null; }), late]);
-  await self.registration.showNotification((test ? 'Test: ' : '') + (n || FALLBACK).title, { body: n ? n.body : FALLBACK.body + (test ? ` (Grund: ${why})` : ''), icon: 'icon-180.png', tag: 'skitag', lang: 'de', data: { url: self.registration.scope } });
+  await self.registration.showNotification((test ? 'Test: ' : '') + (n || FALLBACK).title, { body: n ? n.body : FALLBACK.body + (test ? ` (Grund: ${why})` : ''), navigate: self.registration.scope, /* Pflicht bei Apple */ icon: 'icon-180.png', tag: 'skitag', lang: 'de', data: { url: self.registration.scope } });
   if (n && !test) {
     if (n.watch) await dbSet('watch', n.watch); else await dbDel('watch');
     if (n.stop) { const s = await self.registration.pushManager.getSubscription(); await s?.unsubscribe(); }
