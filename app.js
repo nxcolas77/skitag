@@ -3,7 +3,8 @@ import { PREFS, verdict, h } from './score.js';
 import { dt, fmt, range, ahead, cap, dayScore, rankAll } from './core.js';
 import * as push from './push.js';
 import { LOGO } from './logo.js';
-import { departure, outfit, station, snowCast, LIFT_START, SETUP } from './plan.js';
+import { departure, outfit, station, snowCast, SETUP } from './plan.js';
+import { liftStart } from './hours.js';
 import { NIGHT, nightOn, nightRate } from './night.js';
 import { TICKETS, PASSES, CHECKED, SEASON, euro, ticketShort } from './tickets.js';
 import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
@@ -78,17 +79,17 @@ const hi = t => esc(t).replace(/(\d+(?:,\d)? (?:Std\. Sonne|cm Neuschnee))/g, '<
 const mapUrl = a => `https://maps.apple.com/?daddr=${a.lat},${a.lon}&dirflg=d`;
 // Plan für den Tag: wohin genau, wann los, was anziehen
 function planCard(top) {
-  const a = top.drive?.at || top.r.access[0], dp = top.drive && departure(top.drive.min, S.date), x = top.days[0];
+  const a = top.drive?.at || top.r.access[0], dp = top.drive && departure(top.drive.min, S.date, liftStart(top.r.id, a.n).min), x = top.days[0];
   const o = outfit(x.d, x.s, S.pref, latestDanger(AV, top.r.id)?.max), tk = ticketShort(top.r.id, S.own);
   return `<div class="plan"><div class="pl"><small>Ziel${station(a).place ? ': ' + esc(station(a).place) : ''}</small><b>Talstation ${esc(station(a).lift)}</b><a class="btn p sm" href="${mapUrl(a)}">Route</a></div>
     ${dp ? `<div class="pl"><small>Losfahren</small><b><span class="hi">${dp.busy ? dp.high : dp.low} Uhr</span></b><span class="sub">${dp.busy ? `viel Verkehr${dp.why ? ' (' + dp.why + ')' : ''}, sonst ${dp.low}` : `wenig Verkehr, bei Stau ${dp.high}`}</span></div>` : ''}
     <button class="pl" data-open="${top.r.id}" data-to="outfit"><small>Outfit</small><b>${esc(o.top.slice(1).join(' + '))}</b><span class="sub">${esc(o.lens.split(' (')[0])} · ${esc(o.ski.split(',')[0])}</span></button>${tk ? `<button class="pl${dp ? ' wide' : ''}" data-open="${top.r.id}" data-to="tickets"><small>Ticket</small><b>${tk.main}</b><span class="sub">${esc(tk.sub)}</span></button>` : ''}</div>`;
 }
 function outfitCard(r, d, s, dr) {
-  const o = outfit(d, s, S.pref, latestDanger(AV, r.id)?.max), a = dr?.at || r.access[0], dp = dr && departure(dr.min, S.date);
+  const o = outfit(d, s, S.pref, latestDanger(AV, r.id)?.max), a = dr?.at || r.access[0], ls = liftStart(r.id, a.n), dp = dr && departure(dr.min, S.date, ls.min);
   const li = (k, v) => `<li><span>${k}</span><b>${esc(v)}</b></li>`;
   return `<h3 id="outfit">Dein Plan</h3><div class="card"><ul class="kit">${li('Ziel', station(a).text)}${dp ? li('Ankommen', dp.arrive + ' Uhr') + li('Losfahren', `${dp.low} Uhr, bei viel Verkehr ${dp.high} Uhr`) : ''}</ul>
-    <p class="sub" style="font-size:13.5px">Gerechnet mit Liftstart um ${Math.floor(LIFT_START / 60)}:${String(LIFT_START % 60).padStart(2, '0')} Uhr und ${SETUP} Minuten für Parken, Umziehen und Ticket. Den echten Stau zeigt dir die Route in Karten.${dp?.busy ? ` An diesem Tag ist eher viel los${dp.why ? ': ' + dp.why : ''}.` : ''}</p>
+    <p class="sub" style="font-size:13.5px">Gerechnet mit Liftstart um ${ls.text} Uhr ${ls.sure ? 'laut Skigebiet' : '(übliche Zeit, nicht bestätigt)'}, Skibetrieb bis ${ls.to} Uhr, und ${SETUP} Minuten für Parken, Umziehen und Ticket. Den echten Stau zeigt dir die Route in Karten.${dp?.busy ? ` An diesem Tag ist eher viel los${dp.why ? ': ' + dp.why : ''}.` : ''}</p>
     <div class="btns"><a class="btn p" href="${mapUrl(a)}">Route zur Talstation</a></div></div>
     <h3>Was du anziehst</h3><div class="card"><p><b class="hi">${esc(o.warmth)}</b></p><ul class="kit">${li('Oben', o.top.join(', '))}${li('Unten', o.legs.join(', '))}${li('Dazu', o.extra.join(', '))}${li('Brille', o.lens)}${li('Ski', o.ski)}${li('Rucksack', o.pack)}</ul>
     <p class="sub" style="font-size:13.5px">Grundlage: gefühlt ${Math.round(s.feels)} °C am Berg, Böen bis ${d.gust} km/h, ${String(d.sun).replace('.', ',')} Std. Sonne.${o.off ? ' Ob du abseits fahren kannst, entscheidet der Lagebericht, nicht die App.' : ''}</p></div>`;

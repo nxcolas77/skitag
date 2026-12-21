@@ -2,7 +2,7 @@
 import { addDays } from './api.js';
 
 const at = (h, m) => h * 60 + m, clock = m => `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
-export const LIFT_START = at(8, 30), SETUP = 40; // Liftstart meist 8:30, Parken, Umziehen, Ticket ca. 40 Min.
+export const SETUP = 40; // Parken, Umziehen, Ticket ca. 40 Min. Liftstart je Gebiet in hours.js
 
 function easter(y) { // Gaußsche Osterformel (Gregorianisch)
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
@@ -18,9 +18,9 @@ export function holiday(d) {
   if (d >= addDays(o, -6) && d <= addDays(o, 7)) return 'Osterferien';
   return '';
 }
-export function departure(drive, date) {
+export function departure(drive, date, start = at(8, 30)) {
   const day = new Date(date + 'T12:00').getDay(), hol = holiday(date), busy = day === 0 || day === 6 || !!hol;
-  const arrive = LIFT_START - SETUP, low = arrive - Math.round(drive * 1.05 + 5), high = arrive - Math.round(drive * 1.3 + 15);
+  const arrive = start - SETUP, low = arrive - Math.round(drive * 1.05 + 5), high = arrive - Math.round(drive * 1.3 + 15);
   return { arrive: clock(arrive), low: clock(low), high: clock(high), busy, why: hol || (day === 6 ? 'Samstag' : day === 0 ? 'Sonntag' : '') };
 }
 

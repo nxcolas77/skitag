@@ -3,7 +3,7 @@ Web-App: Datum und Vorliebe wählen, bestes Skigebiet erhalten.
 
 Start lokal: `python3 -m http.server 8741` in diesem Ordner, dann http://localhost:8741
 
-- `app.js` Oberfläche, `score.js` Punkteformel, `api.js` Datenabruf, `resorts.js` 24 Skigebiete (erzeugt), `night.js` Nachtskifahren
+- `app.js` Oberfläche, `score.js` Punkteformel, `api.js` Datenabruf, `resorts.js` 24 Skigebiete (erzeugt), `night.js` Nachtskifahren, `hours.js` Liftzeiten je Gebiet
 - `tools/build_data.py` erzeugt `resorts.js` aus OpenSkiMap- und EAWS-Daten
 - Quellen: Open-Meteo (frei nur nicht-kommerziell), avalanche.report/EAWS, OpenStreetMap/OpenSkiMap (ODbL), OSRM-Demoserver (nur für kleine Nutzerzahl)
 
