@@ -186,7 +186,7 @@ document.addEventListener('click', async e => {
   else if (act === 'all') { S.all = !S.all; home(); } else if (act === 'settings') settings();
   else if (act === 'watch') { if (!isWatched()) await saveWatch(); watchDialog(); }
   else if (act === 'unwatch') { await push.clearWatch(); WATCH = null; watchDialog(SUB ? 'Morgen früh kommt noch eine letzte Mitteilung, dann ist Ruhe.' : ''); }
-  else if (act === 'subscribe') { try { SUB = await push.subscribe(); watchDialog(); } catch (x) { watchDialog(x.message === 'denied' ? 'Mitteilungen sind nicht erlaubt. Das änderst du unter Einstellungen, Mitteilungen, Skitag.' : 'Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'); } }
+  else if (act === 'subscribe') { try { SUB = await push.subscribe(); watchDialog(); } catch (x) { watchDialog(x.message === 'denied' ? 'Mitteilungen sind nicht erlaubt. Das änderst du unter Einstellungen, Mitteilungen, Better Ski.' : 'Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'); } }
   else if (act === 'copy') { const c = $('#code'); c.select(); try { await navigator.clipboard.writeText(c.value); b.textContent = 'Kopiert'; } catch { b.textContent = 'Bitte von Hand kopieren'; } }
   else if (act === 'resetColors') { store.set('colors', {}); paint(); settings(); }
   else if (act === 'close') $('#settings').close(); else if (act === 'reload') { b.textContent = 'Lädt …'; boot(true); }

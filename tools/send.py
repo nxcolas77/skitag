@@ -4,11 +4,11 @@ import base64, json, os, sys
 from pywebpush import WebPushException, webpush
 
 def decode(c):
-    assert c.startswith('SKI1.'), 'kein Skitag-Code'
+    assert c.startswith('SKI1.'), 'kein Better-Ski-Code'
     c = c[5:]; return json.loads(base64.b64decode(c + '=' * (-len(c) % 4)))
 def message(test):
     return json.dumps({'web_push': 8030, 'mutable': True, 'test': test, 'notification': {'mutable': True,  # innen für ältere iOS-Versionen, außen laut Standard
-        'title': 'Skitag-Test' if test else 'Skitag', 'lang': 'de', 'body': 'Neue Prognose ist da. Schau kurz in die App.', 'navigate': 'https://nxcolas77.github.io/skitag/'}})
+        'title': 'Better Ski-Test' if test else 'Better Ski', 'lang': 'de', 'body': 'Neue Prognose ist da. Schau kurz in die App.', 'navigate': 'https://nxcolas77.github.io/skitag/'}})
 def main():
     subs, bad = os.environ.get('PUSH_SUBS', '').split(), 0
     if not subs: print('Noch kein Gerät eingerichtet.'); return

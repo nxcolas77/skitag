@@ -1,1 +1,1 @@
-{"name":"Skitag","short_name":"Skitag","lang":"de","start_url":"./","display":"standalone","background_color":"#eef3f6","theme_color":"#eef3f6","icons":[{"src":"icon-180.png","sizes":"180x180","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{"id":"./","name":"Better Ski","short_name":"Better Ski","lang":"de","start_url":"./","display":"standalone","background_color":"#D6F2FF","theme_color":"#D6F2FF","icons":[{"src":"icon-180.png","sizes":"180x180","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}

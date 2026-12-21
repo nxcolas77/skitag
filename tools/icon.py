@@ -58,7 +58,7 @@ def mono(bg, ink, board, ski1, ski2, bind):
     a, _ = word('B', x, 832, 640, special=sp); b, _ = word('I', x + wa + 30, 832, 640, special=si)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="{bg}"/>{a}{b}</svg>'
 NAVY, ICE, RED = '#092F46', '#D6F2FF', '#FF3838'
-V = {'a': wordmark('#000', '#fff', RED, ICE, RED, '#000'),
+V = {'a': wordmark('#000', '#fff', RED, '#fff', RED, '#000'),  # gewählt: schwarz, weißer und roter Ski
      'b': wordmark(NAVY, ICE, RED, '#fff', RED, NAVY),
      'c': mono(NAVY, ICE, RED, ICE, RED, NAVY)}
 for k, v in V.items(): open(f'{sys.argv[2]}/icon-{k}.svg', 'w').write(v)

@@ -3,7 +3,7 @@ import { loadWeather, loadAvalanche, loadLifts } from './api.js';
 import { notice } from './core.js';
 import { dbGet, dbSet, dbDel } from './db.js';
 
-const FALLBACK = { title: 'Skitag', body: 'Neue Prognose ist da. Schau kurz in die App.' };
+const FALLBACK = { title: 'Better Ski', body: 'Neue Prognose ist da. Schau kurz in die App.' };
 async function compute() {
   const watch = await dbGet('watch');
   const [W, AV, LI] = watch ? await Promise.all([loadWeather(true), loadAvalanche(), loadLifts()]) : [];
@@ -22,7 +22,7 @@ async function work(test) {
 }
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-self.addEventListener('push', e => { let test = e.notification?.title === 'Skitag-Test'; try { test ||= !!e.data.json().test; } catch { /* Apple liefert statt data evtl. nur notification */ } e.waitUntil(work(test)); });
+self.addEventListener('push', e => { let test = /-Test$/.test(e.notification?.title || ''); try { test ||= !!e.data.json().test; } catch { /* Apple liefert statt data evtl. nur notification */ } e.waitUntil(work(test)); });
 self.addEventListener('message', e => { if (e.data === 'probe') e.waitUntil(compute().then(n => e.ports[0].postMessage(n), x => e.ports[0].postMessage({ error: String(x) }))); });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
