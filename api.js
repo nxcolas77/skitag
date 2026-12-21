@@ -24,6 +24,9 @@ export function digest(m, v) {
       snowSki: r1(sum(prev('snowfall'))), rainSki: r1(sum(prev('rain'))),
       snowDay: r1(sum(H.snowfall.slice(o, o + 24))), fresh: r1(sum(H.snowfall.slice(o - 62, o + 10))), // 72 h bis 9 Uhr
       warm48: r1(Math.max(...H.temperature_2m.slice(o - 38, o + 13))),
+      // Für die Schneeart: Temperatur und Böen, gewichtet nach Schneefall der letzten 72 h; Regen im selben Zeitraum
+      ...(() => { let w = 0, t = 0, g = 0; for (let k = o - 62; k < o + 10; k++) { const f = H.snowfall[k] || 0; w += f; t += f * H.temperature_2m[k]; g += f * H.wind_gusts_10m[k]; }
+        return { snowT: w ? r1(t / w) : null, snowGust: w ? Math.round(g / w) : null, rain72: r1(sum(H.rain.slice(o - 62, o + 10))), morning: r1(H.temperature_2m[o + 8]) }; })(),
       vTemp: r1(mean(v.hourly.temperature_2m.slice(o + 9, o + 17))), vSnow: r1(sum(v.hourly.snowfall.slice(o, o + 24))),
       hours: [9, 10, 11, 12, 13, 14, 15, 16].map(x => [x, Math.round(H.temperature_2m[o + x]), Math.round(H.wind_gusts_10m[o + x]),
         Math.round((H.sunshine_duration[o + x] ?? 0) / 60), r1(H.snowfall[o + x]), Math.round(H.cloud_cover[o + x])]),
@@ -34,7 +37,7 @@ export function digest(m, v) {
 
 export async function loadWeather(force) {
   const c = store.get('weather');
-  if (!force && c && c.v === 2 && Date.now() - c.at < 3600e3) return c;
+  if (!force && c && c.v === 3 && Date.now() - c.at < 3600e3) return c;
   const join = (f) => RESORTS.map(f).join(',');
   const url = (pts, vars) => `https://api.open-meteo.com/v1/forecast?latitude=${join(r => pts(r).lat)}&longitude=${join(r => pts(r).lon)}&elevation=${join(r => pts(r).z)}&hourly=${vars}&past_days=3&forecast_days=16&timezone=Europe%2FBerlin`;
   try {
@@ -42,7 +45,7 @@ export async function loadWeather(force) {
       get(url(r => r.mt, 'temperature_2m,snowfall,rain,sunshine_duration,wind_speed_10m,wind_gusts_10m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility')),
       get(url(r => r.access[0], 'temperature_2m,snowfall')),
     ]);
-    const w = { v: 2, at: Date.now(), by: Object.fromEntries(RESORTS.map((r, i) => [r.id, digest(m[i], v[i])])) };
+    const w = { v: 3, at: Date.now(), by: Object.fromEntries(RESORTS.map((r, i) => [r.id, digest(m[i], v[i])])) };
     store.set('weather', w); return w;
   } catch (e) { if (c) return { ...c, stale: true }; throw e; }
 }

@@ -3,7 +3,7 @@ import { PREFS, verdict, h } from './score.js';
 import { dt, fmt, range, ahead, cap, dayScore, rankAll } from './core.js';
 import * as push from './push.js';
 import { LOGO } from './logo.js';
-import { departure, outfit, station, LIFT_START, SETUP } from './plan.js';
+import { departure, outfit, station, snowCast, LIFT_START, SETUP } from './plan.js';
 import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -53,6 +53,7 @@ function home() {
       <div class="top"><div><small>Deine beste Wahl</small><h2>${esc(top.r.name)}</h2><small>${top.drive ? hm(top.drive.min) + ' Fahrt · ' : ''}${esc(top.r.region)}</small></div>
       <div class="score num">${top.score}<small>von 100</small></div></div>
       ${v.plus.length ? `<p class="why">${hi(cap(v.plus.join(', ')))}.</p>` : ''}${v.minus.length ? `<p class="but">Aber: ${v.minus.join(', ')}.</p>` : ''}
+      <p class="snowcast">❄ ${S.pref === 'powder' ? 'Tiefschnee' : 'Schnee'}: <b class="hi">${esc(snowCast(top.days[0].d, S.pref).main.t)}</b></p>
       ${S.pref === 'powder' && a ? `<p class="but">Lawinenstufe ${a.max}, Stand ${fmt(a.date, { day: 'numeric', month: 'numeric' })}</p>` : ''}
       <p class="but">${LI[top.r.id] ? 'Heute ' + liftText(LI[top.r.id]) : 'Offene Lifte unbekannt, bitte beim Skigebiet prüfen'}</p>
       <div class="hours" style="--n:${bars.length}" aria-label="Sonne im Tagesverlauf">${bars.map(b => `<div><i style="--p:${Math.round(b[1])}%"></i>${b[0]}</div>`).join('')}</div>
@@ -119,7 +120,7 @@ function watchDialog(msg = '') {
 }
 function row(x, i) {
   const a = f => x.days.reduce((q, y) => q + f(y), 0) / x.days.length, fresh = Math.max(...x.days.map(y => y.d.fresh));
-  return `<button class="row" data-open="${x.r.id}"><span class="r num">${i}</span><span><b>${esc(x.r.name)}</b><small>${h(a(y => y.d.sun))} h Sonne · ${Math.round(fresh)} cm neu · ${x.drive ? hm(x.drive.min).replace('Std.', 'h') + ' Fahrt' : esc(x.r.region)}${LI[x.r.id] ? `<br>${cap(liftText(LI[x.r.id]))}` : ''}</small></span><span class="s num ${cls(x.score)}">${x.score}</span></button>`;
+  return `<button class="row" data-open="${x.r.id}"><span class="r num">${i}</span><span><b>${esc(x.r.name)}</b><small><span class="hi">${esc(snowCast(x.days[0].d, S.pref).main.t)}</span> · ${h(a(y => y.d.sun))} h Sonne · ${Math.round(fresh)} cm neu · ${x.drive ? hm(x.drive.min).replace('Std.', 'h') + ' Fahrt' : esc(x.r.region)}${LI[x.r.id] ? `<br>${cap(liftText(LI[x.r.id]))}` : ''}</small></span><span class="s num ${cls(x.score)}">${x.score}</span></button>`;
 }
 const foot = () => `<div class="foot"><p>Stand Wetter: ${new Date(W.at).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr. <button data-act="reload" style="text-decoration:underline;min-height:32px">Neu laden</button></p>
 <p>Offene Lifte zählen für die nächsten 3 Tage mit, soweit bekannt. Auslastung ist geschätzt, Fahrzeiten gelten ohne Stau.</p>
@@ -135,6 +136,7 @@ function detail(id) {
   <p class="sub">${fmt(S.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${PREFS[S.pref].label} · ${trust(S.date)}</p>
   <h3>Am Berg auf ${r.mt.z.toLocaleString('de-DE')} m</h3>
   <div class="facts">${fact('Sonne', h(d.sun) + ' Std.', 'zwischen 9 und 16 Uhr')}${fact('Neuschnee', Math.round(d.fresh) + ' cm', 'in 72 Std. bis 9 Uhr')}${fact('Temperatur', Math.round(d.temp) + ' °C', `gefühlt ${Math.round(s.feels)} °C, Tal ${Math.round(d.vTemp)} °C`)}${fact('Wind', d.gust + ' km/h', 'stärkste Böe')}${fact('Sicht', s.parts.sight >= 70 ? 'Gut' : s.parts.sight >= 45 ? 'Mittel' : 'Schlecht', 'aus Wolken und Schneefall')}${fact('Auslastung', s.crowd >= 75 ? 'Hoch' : s.crowd >= 45 ? 'Mittel' : 'Niedrig', 'Schätzung')}</div>
+  ${(() => { const c = snowCast(d, S.pref); return `<h3>So wird der Schnee</h3><div class="card"><p class="cast"><b class="hi">${esc(c.main.t)}</b></p><p>${esc(c.main.x)}</p><p class="sub" style="font-size:14px;margin-top:8px">${S.pref === 'powder' ? 'Auf der Piste' : 'Abseits'}: ${esc(c.side.t)}.</p><p class="sub" style="font-size:13px;margin-top:6px">Geschätzt aus Neuschnee (${Math.round(d.fresh)} cm in 72 Std.)${d.snowT != null && d.fresh >= 1 ? `, ${String(d.snowT).replace('.', ',')} °C beim Schneefall` : ''}, Wärme der letzten Tage und Sonne. Pistenpflege und Hangrichtung kennt die App nicht.</p></div>`; })()}
   ${outfitCard(r, d, s, dr)}
   <h3>Lifte und Schnee, aktueller Stand</h3>${li ? `<div class="facts">${li.lifts ? fact(li.note?.includes('zusammen') ? 'Lifte und Pisten' : 'Lifte offen', frac(li.lifts)) : ''}${li.km ? fact('Pisten offen', frac(li.km) + ' km') : li.slopes ? fact('Pisten offen', frac(li.slopes)) : ''}${li.snow?.berg != null ? fact('Schneehöhe Berg', li.snow.berg + ' cm') : ''}${li.snow?.tal != null ? fact('Schneehöhe Tal', li.snow.tal + ' cm') : ''}</div><p class="sub" style="font-size:13.5px">Laut <a href="${esc(li.url)}" target="_blank" rel="noopener">Skigebiet</a>, abgerufen ${new Date(li.at).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr${li.note ? '. Gezählt: ' + esc(li.note) : ''}.</p>` : '<div class="card">Hier gibt es den Stand noch nicht automatisch. Bitte unten beim Skigebiet nachsehen.</div>'}
   <h3>Tagesverlauf</h3><div class="card scroll"><table><tr><th>Uhr</th><th>Grad</th><th>Sonne</th><th>Wolken</th><th>Schnee</th><th>Böen</th></tr>${d.hours.map(x => `<tr><td>${x[0]}</td><td>${x[1]}°</td><td>${x[3]} Min.</td><td>${x[5]} %</td><td>${x[4] ? x[4].toLocaleString('de-DE') + ' cm' : '–'}</td><td>${x[2]}</td></tr>`).join('')}</table></div>
