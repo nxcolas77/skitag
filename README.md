@@ -9,4 +9,4 @@ Start lokal: `python3 -m http.server 8741` in diesem Ordner, dann http://localho
 
 - `tools/lifts.py` liest offene Lifte und Schneehöhen (GitHub Actions, mehrmals täglich) nach `lifts.json`
 
-Fehlt noch: Liftstand für Kitzbühel, SkiWelt, Ehrwald und Hintertux, Öffnungszeiten, Ticketpreise, Pistenplan-Download, Parktipps, Benachrichtigungen, Routenplaner, KI-Text.
+Fehlt noch: Liftstand für Hintertux allein (bisher nur ganze Gletscherwelt), Öffnungszeiten, Ticketpreise, Pistenplan-Download, Parktipps, Benachrichtigungen, Routenplaner, KI-Text.

@@ -1,6 +1,6 @@
 """Liest offene Lifte/Pisten und Schneehöhen von den Websites der Skigebiete -> lifts.json
 Nur Seiten, deren robots.txt das erlaubt, wenige Male am Tag. Fehler eines Gebiets betreffen nur dieses Gebiet."""
-import html, json, os, re, sys, time, urllib.request
+import html, json, os, re, shutil, signal, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 N = r'(\d+(?:[.,]\d+)?)'
@@ -33,6 +33,15 @@ def garmisch(s, t): return dict(lifts=pair(t, r'Garmisch-Classic Lifte & Bahnen 
 def lermoos(s, t):
     a = between(s, 'colspan="3">Lermoos', '</table>'); g = lambda h: one(t, r'Schneehöhe ' + h + r'm \(cm\) (\d+)')
     return dict(lifts=count(a, r'title="offen"', r'title="[^"]*geschlossen"'), snow=snow(g('2000'), g('1000')))
+# Diese zwei Seiten füllen den Stand erst im Browser ein und werden mit Chrome geöffnet (siehe render)
+def kitz(s, t):
+    o, c = len(re.findall(r'iconOpen icon-ski-open', s)), len(re.findall(r'iconClosed icon-ski-close', s)); assert o + c > 30, f'Liste unvollständig {o}+{c}'
+    return dict(lifts=[o, o + c])
+# Die Websites von Hintertux und Ehrwald sperren Server-Abrufe: das wird respektiert. Stattdessen die offiziellen
+# Übersichten der Regionen: Hintertux nur als ganze Gletscherwelt (zillertal.at), Ehrwald einzeln (Zugspitz Arena).
+def ehrwald(s, t):
+    a = between(s, '<h4>Ehrwalder Almbahn</h4>', '<h4>'); return dict(lifts=count(a, r'icons/open\.png', r'icons/closed\.png'))
+def hintertux(s, t): return dict(lifts=pair(t, r'Gletscherwelt Zillertal 3000 (\d+)/(\d+) Anlagen'), note='Lifte und Pisten zusammen, ganze Ski- und Gletscherwelt Zillertal 3000')
 def ok(*names):
     def f(s, t):
         L = [0, 0]; km = 0
@@ -44,6 +53,9 @@ def ok(*names):
 
 OK = 'https://www.ok-bergbahnen.com/info-service/anlagen-pistenstatus/'; ZG = 'https://zugspitze.de/anlagen'
 SRC = {
+ '1eeb56a801': ('https://www.kitzski.at/de/aktuelle-info/kitzski-liftstatus.html', kitz),
+ '37ee9c6ba5': ('https://www.skiwelt.at/de/liftstatus.html', kitz),
+ 'fd2502303c': ('https://www.zillertal.at/lifte', hintertux),
  '99cef648d8': ('https://www.hochzillertal.com/skiregion/schneebericht', hochzillertal),
  '0e7ba1fd10': ('https://www.zillertal.at/lifte', mayrhofen),
  'bbbfaa2781': ('https://www.zillertalarena.com/winter/', arena),
@@ -55,15 +67,32 @@ SRC = {
  '4d065e674f': ('https://www.axamer-lizum.at/winter/skigebiet', axamer),
  '0eb3f50550': ('https://www.skiarlberg.at/en/live-info/ski-runs', arlberg),
  'e587928ea7': ('https://www.serfaus-fiss-ladis.at/de/winterurlaub/skigebietsstatus-und-pistenplan', sfl),
+ '3b83b24cb8': ('https://sdds4.intermaps.com/zugspitzarena/snowreport_zugspitzarena.aspx?lang=de', ehrwald),
  'd5a7de3062': ('https://www.bergbahnen-langes.at/winter/anlagen-pisten/', lermoos),
  '9e8a091097': (ZG, zugspitze), 'fa473fa12a': (ZG, garmisch),
  '8a5063e324': (OK, ok('Fellhorn', 'Kanzelwand')), 'a4ab6152ad': (OK, ok('Nebelhorn')),
  '1fd29b0215': ('https://www.schladming-dachstein.at/de/aktivitaeten/skifahren', schladming),
  '3768b8c925': ('https://www.dreizinnen.com/de/die-bergbahnen/info-service/betriebszeiten-aufstiegsanlagen', dreizinnen),
 }
+RENDER = {SRC[i][0] for i in ('1eeb56a801', '37ee9c6ba5')}
+def render(u):
+    c = shutil.which('google-chrome') or shutil.which('chromium'); assert c, 'Chrome fehlt'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        with open(d + '/dom.html', 'wb') as f:
+            p = subprocess.Popen([c, '--headless=new', '--disable-gpu', '--no-first-run', '--lang=de', '--user-data-dir=' + d + '/p', '--virtual-time-budget=15000', '--dump-dom', u],
+                                 stdout=f, stderr=subprocess.DEVNULL, start_new_session=True)
+            try: p.wait(25)
+            finally:  # auch Chrome-Kindprozesse beenden, sonst hängt der Abruf
+                try: os.killpg(p.pid, signal.SIGKILL)
+                except ProcessLookupError: pass
+        return open(d + '/dom.html', encoding='utf-8', errors='replace').read()
 def fetch(u):
-    q = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0 (compatible; skitag/1.0)', 'Accept-Language': 'de'})
-    s = urllib.request.urlopen(q, timeout=30).read().decode('utf-8', 'replace')
+    if u in RENDER: return text(render(u))
+    r = subprocess.run(['curl', '-sSfL', '-m', '20', '-A', 'Mozilla/5.0 (compatible; skitag/1.0)', '-H', 'Accept-Language: de', '--compressed', u], capture_output=True)
+    if r.returncode: raise OSError(r.stderr.decode()[:100])  # -m begrenzt die Gesamtdauer, auch bei tröpfelnden Seiten
+    s = r.stdout.decode('utf-8', 'replace')
+    return text(s)
+def text(s):
     t = html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'(?s)<(script|style).*?</\1>', ' ', s)))
     return s, re.sub(r'\s+', ' ', t)
 def sane(d):
@@ -79,9 +108,14 @@ def main(out):
     now = int(time.time() * 1000)
     urls = sorted({u for u, _ in SRC.values()})
     def safe(u):
-        try: return u, fetch(u), None
-        except Exception as e: return u, None, e
-    with ThreadPoolExecutor(6) as p: pages = {u: (r, e) for u, r, e in p.map(safe, urls)}
+        for n in (1, 2):  # ein zweiter Versuch gegen kurze Aussetzer
+            try:
+                r = fetch(u); assert len(r[1]) > 200, 'leere Seite'
+                return u, r, None
+            except Exception as e: err = e; time.sleep(3 if n == 1 else 0)
+        return u, None, err
+    with ThreadPoolExecutor(6) as p: pages = {u: (r, e) for u, r, e in p.map(safe, [u for u in urls if u not in RENDER])}
+    for u in sorted(RENDER): _, r, e = safe(u); pages[u] = (r, e)  # Chrome nacheinander, parallel kamen leere Seiten
     res, bad = {}, 0
     for i, (u, f) in SRC.items():
         page, err = pages[u]
@@ -89,7 +123,7 @@ def main(out):
             if err: raise err
             res[i] = {**sane(f(*page)), 'at': now, 'url': u}; print('ok ', i, f.__name__, {k: v for k, v in res[i].items() if k not in ('at', 'url')})
         except Exception as e:
-            bad += 1; print('ERR', i, u, repr(e)[:120])
+            bad += 1; print('ERR', i, u, repr(e)[:120], '|', page[1][:200] if page else '')
             if i in old: res[i] = old[i]  # alter Stand bleibt mit altem Zeitstempel, App blendet ihn nach 36 Std. aus
     json.dump(res, open(out, 'w'), ensure_ascii=False, indent=1)
     print(len(SRC) - bad, 'von', len(SRC))
