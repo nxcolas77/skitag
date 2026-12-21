@@ -20,7 +20,7 @@ send.webpush = webpush
 try: send.main()
 except SystemExit as e: assert e.code == 0, 'Versand fehlgeschlagen'
 m = json.loads(http_ece.decrypt(got['body'], private_key=k, auth_secret=auth, version='aes128gcm'))
-assert m['web_push'] == 8030 and m['mutable'] and m['test'] and m['notification']['title']
+assert m['web_push'] == 8030 and m['mutable'] is True and m['notification']['mutable'] is True and m['test'] and m['notification']['title']
 pub = open(os.path.join(os.path.dirname(__file__), '..', 'push.js')).read().split("KEY = '")[1].split("'")[0]
 a = next(v for n, v in got['h'].items() if n.lower() == 'authorization'); assert pub in a, 'Schlüssel in App und Secret passen nicht zusammen'
 print('Rundlauf ok: verschlüsselt, entschlüsselt, Schlüsselpaar passt')
