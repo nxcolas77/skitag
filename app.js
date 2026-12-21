@@ -1,0 +1,155 @@
+import { RESORTS } from './resorts.js';
+import { PREFS, scoreDay, drivePenalty, verdict, openFactor, h } from './score.js';
+import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
+
+const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const S = {
+  pref: store.get('pref', 'piste'), days: 1, date: null, all: false,
+  start: store.get('start', { name: 'München', lat: 48.14, lon: 11.58 }),
+  max1: store.get('max1', 150), maxN: store.get('maxN', 240),
+};
+let W, AV = {}, LI = {}, DR, driveErr = false;
+const dt = s => new Date(s + 'T12:00');
+const fmt = (s, o) => dt(s).toLocaleDateString('de-DE', o);
+const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`;
+const cls = s => s >= 65 ? 'g' : s >= 45 ? 'm' : 'b';
+const dates = () => { const t = iso(new Date()); return Object.keys(W.by[RESORTS[0].id]).filter(d => d >= t); };
+const range = (date, n) => Array.from({ length: n }, (_, i) => addDays(date, i));
+
+const ahead = d => Math.round((dt(d) - dt(iso(new Date()))) / 864e5);
+function sc(r, x, d, pref) { // Wetterpunkte mal Anteil offener Anlagen
+  const a = dangerFor(AV, r.id, d) || latestDanger(AV, r.id), s = scoreDay(r, x, d, pref, DR?.[r.id]?.min, a?.max), f = openFactor(LI[r.id], pref, ahead(d));
+  return { ...s, score: Math.round(s.score * f), base: s.score, f };
+}
+function rank(date, n, pref = S.pref) {
+  const max = n > 1 ? S.maxN : S.max1;
+  return RESORTS.map(r => {
+    const drive = DR?.[r.id], days = [];
+    if (drive && drive.min > max) return null;
+    for (const d of range(date, n)) {
+      const x = W.by[r.id][d]; if (!x) return null;
+      days.push({ date: d, d: x, s: sc(r, x, d, pref) });
+    }
+    const raw = days.reduce((a, x) => a + x.s.score, 0) / n;
+    return { r, drive, days, score: Math.max(0, Math.round(raw - (drive ? drivePenalty(drive.min, n) : 0))) };
+  }).filter(Boolean).sort((a, b) => b.score - a.score);
+}
+
+// Merkt sich pro Kalendertag den Sieger, um Umschwünge zu zeigen
+function change(top) {
+  const key = ['hist', S.pref, S.date, S.days, S.start.name, S.days > 1 ? S.maxN : S.max1].join(':'), t = iso(new Date());
+  const H = store.get(key, {}), last = Object.keys(H).filter(d => d < t).sort().pop();
+  H[t] = { id: top.r.id, score: top.score }; store.set(key, H);
+  if (!last) return '';
+  const o = H[last], when = last === addDays(t, -1) ? 'Gestern' : 'Am ' + fmt(last, { day: 'numeric', month: 'long' }), name = RESORTS.find(r => r.id === o.id)?.name;
+  if (o.id !== top.r.id) return `<p class="hint"><b>Neue Empfehlung.</b> ${when} lag noch ${esc(name)} mit ${o.score} Punkten vorn.</p>`;
+  return `<p class="hint">Empfehlung unverändert. ${when}: ${o.score} Punkte, heute: ${top.score}.</p>`;
+}
+function trust(date) {
+  const n = ahead(date);
+  return n <= 2 ? 'Prognose recht sicher' : n <= 5 ? 'Prognose mittel sicher' : n <= 9 ? 'Prognose noch unsicher' : 'Nur ein grober Trend';
+}
+
+function home() {
+  const D = dates(); if (!D.includes(S.date)) S.date = D[1] || D[0];
+  const maxDays = Math.min(5, D.length - D.indexOf(S.date)); S.days = Math.min(S.days, maxDays);
+  const sel = range(S.date, S.days), L = rank(S.date, S.days), top = L[0], max = S.days > 1 ? S.maxN : S.max1;
+  let body;
+  if (!top) body = `<p class="hint">Kein Skigebiet liegt innerhalb von ${hm(max)} ab ${esc(S.start.name)}. Tipp oben auf den Startort und erhöhe die Fahrzeit.</p>`;
+  else {
+    const v = verdict(S.pref, top.days), a = latestDanger(AV, top.r.id), list = L.slice(1, S.all ? 99 : 6);
+    const bars = S.days === 1 ? top.days[0].d.hours.slice(1).map(x => [x[0] - 1, x[3] / 60 * 100]) : top.days.map(x => [fmt(x.date, { weekday: 'short' }), x.d.sun / 7 * 100]);
+    body = `${top.score < 45 ? `<p class="hint"><b>Kein guter Tag dafür.</b> Das hier ist nur das Beste unter schwachen Optionen. Schau dir oben die Punkte der anderen Tage an.</p>` : ''}
+    <button class="hero" data-open="${top.r.id}">
+      <div class="top"><div><small>Deine beste Wahl</small><h2>${esc(top.r.name)}</h2><small>${top.drive ? hm(top.drive.min) + ' Fahrt · ' : ''}${esc(top.r.region)}</small></div>
+      <div class="score num">${top.score}<small>von 100</small></div></div>
+      ${v.plus.length ? `<p class="why">${cap(v.plus.join(', '))}.</p>` : ''}${v.minus.length ? `<p class="but">Aber: ${v.minus.join(', ')}.</p>` : ''}
+      ${S.pref === 'powder' && a ? `<p class="but">Lawinenstufe ${a.max}, Stand ${fmt(a.date, { day: 'numeric', month: 'numeric' })}</p>` : ''}
+      <p class="but">${LI[top.r.id] ? 'Heute ' + liftText(LI[top.r.id]) : 'Offene Lifte unbekannt, bitte beim Skigebiet prüfen'}</p>
+      <div class="hours" style="--n:${bars.length}" aria-label="Sonne im Tagesverlauf">${bars.map(b => `<div><i style="--p:${Math.round(b[1])}%"></i>${b[0]}</div>`).join('')}</div>
+      <p class="note">${S.days === 1 ? 'Sonne je Stunde' : 'Sonne je Tag'} · ${trust(sel.at(-1))}</p>
+    </button>${change(top)}
+    ${list.length ? `<h3>Alternativen</h3><div class="list">${list.map((x, i) => row(x, i + 2)).join('')}</div>` : ''}
+    ${L.length > 6 ? `<button class="more" data-act="all">${S.all ? 'Weniger zeigen' : `Alle ${L.length} Gebiete zeigen`}</button>` : ''}`;
+  }
+  const scroll = $('.days')?.scrollLeft;
+  $('#home').innerHTML = `<header><h1>Skitag</h1><button class="start" data-act="settings">ab ${esc(S.start.name)}, max. ${hm(max)}</button></header>
+    <div class="seg" role="group" aria-label="Vorliebe">${Object.entries(PREFS).map(([k, p]) => `<button data-pref="${k}" aria-pressed="${k === S.pref}">${p.label}</button>`).join('')}</div>
+    <div class="days" role="group" aria-label="Datum">${D.map(d => { const b = rank(d, 1)[0]; return `<button data-date="${d}" class="${sel.includes(d) ? 'in' : ''}" aria-pressed="${sel.includes(d)}" aria-label="${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, bestes Gebiet ${b?.score ?? 0} Punkte"><small>${fmt(d, { weekday: 'short' })}</small><b class="num">${dt(d).getDate()}</b><span class="best num ${cls(b?.score ?? 0)}">${b?.score ?? '–'}</span></button>`; }).join('')}</div>
+    <div class="dur"><span>${S.days > 1 ? `${fmt(sel[0], { weekday: 'short', day: 'numeric', month: 'numeric' })} bis ${fmt(sel.at(-1), { weekday: 'short', day: 'numeric', month: 'numeric' })}` : fmt(S.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+      <div><button data-act="less" aria-label="Ein Tag weniger" ${S.days < 2 ? 'disabled' : ''}>−</button><b>${S.days} ${S.days > 1 ? 'Tage' : 'Tag'}</b><button data-act="plus" aria-label="Ein Tag mehr" ${S.days >= maxDays ? 'disabled' : ''}>+</button></div></div>
+    ${driveErr ? '<p class="hint"><b>Fahrzeiten gerade nicht verfügbar.</b> Die Entfernung zählt deshalb im Moment nicht mit.</p>' : ''}
+    ${W.stale ? '<p class="hint"><b>Keine Verbindung.</b> Du siehst die zuletzt geladenen Wetterdaten.</p>' : ''}${body}${foot()}`;
+  if (scroll != null) $('.days').scrollLeft = scroll;
+}
+const frac = v => v[1] ? `${v[0].toLocaleString('de-DE')} von ${v[1].toLocaleString('de-DE')}` : v[0].toLocaleString('de-DE');
+const liftText = l => !l ? '' : l.lifts ? `${frac(l.lifts)} ${l.note?.includes('zusammen') ? 'Anlagen' : l.lifts[1] ? 'Liften' : 'Lifte'} offen` : `${frac(l.slopes)} Pisten offen`;
+const cap = s => s[0].toUpperCase() + s.slice(1);
+function row(x, i) {
+  const a = f => x.days.reduce((q, y) => q + f(y), 0) / x.days.length, fresh = Math.max(...x.days.map(y => y.d.fresh));
+  return `<button class="row" data-open="${x.r.id}"><span class="r num">${i}</span><span><b>${esc(x.r.name)}</b><small>${h(a(y => y.d.sun))} h Sonne · ${Math.round(fresh)} cm neu · ${x.drive ? hm(x.drive.min).replace('Std.', 'h') + ' Fahrt' : esc(x.r.region)}${LI[x.r.id] ? `<br>${cap(liftText(LI[x.r.id]))}` : ''}</small></span><span class="s num ${cls(x.score)}">${x.score}</span></button>`;
+}
+const foot = () => `<div class="foot"><p>Stand Wetter: ${new Date(W.at).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr. <button data-act="reload" style="text-decoration:underline;min-height:32px">Neu laden</button></p>
+<p>Offene Lifte zählen für die nächsten 3 Tage mit, soweit bekannt. Auslastung ist geschätzt, Fahrzeiten gelten ohne Stau.</p>
+<p>Wetter: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Pisten und Route: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://openskimap.org">OpenSkiMap</a>, OSRM. Lawinen: <a href="https://avalanche.report">avalanche.report</a>, EAWS.</p></div>`;
+
+function detail(id) {
+  const r = RESORTS.find(x => x.id === id), d = W.by[id][S.date]; if (!r || !d) { location.hash = ''; return; }
+  const dr = DR?.[id], a = dangerFor(AV, id, S.date), l = a || latestDanger(AV, id), s = sc(r, d, S.date, S.pref), li = LI[id], at = dr?.at || r.access[0];
+  const km = r.km.blau + r.km.rot + r.km.schwarz, N = { sun: 'Sonne', sight: 'Sicht', wind: 'Wind', temp: 'Temperatur', cold: 'Schnee bleibt kalt', snow: 'Neuschnee', crowd: 'Wenig los', terrain: 'Pisten', park: 'Park' };
+  const fact = (k, v, x = '') => `<div><small>${k}</small><b class="num">${v}</b><small>${x}</small></div>`;
+  const D = dates(), el = $('#detail');
+  el.innerHTML = `<button class="back" data-act="back">‹ Zurück</button><h1>${esc(r.name)}</h1>
+  <p class="sub">${fmt(S.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${PREFS[S.pref].label} · ${trust(S.date)}</p>
+  <h3>Am Berg auf ${r.mt.z.toLocaleString('de-DE')} m</h3>
+  <div class="facts">${fact('Sonne', h(d.sun) + ' Std.', 'zwischen 9 und 16 Uhr')}${fact('Neuschnee', Math.round(d.fresh) + ' cm', 'in 72 Std. bis 9 Uhr')}${fact('Temperatur', Math.round(d.temp) + ' °C', `gefühlt ${Math.round(s.feels)} °C, Tal ${Math.round(d.vTemp)} °C`)}${fact('Wind', d.gust + ' km/h', 'stärkste Böe')}${fact('Sicht', s.parts.sight >= 70 ? 'Gut' : s.parts.sight >= 45 ? 'Mittel' : 'Schlecht', 'aus Wolken und Schneefall')}${fact('Auslastung', s.crowd >= 75 ? 'Hoch' : s.crowd >= 45 ? 'Mittel' : 'Niedrig', 'Schätzung')}</div>
+  <h3>Lifte und Schnee, aktueller Stand</h3>${li ? `<div class="facts">${li.lifts ? fact(li.note?.includes('zusammen') ? 'Lifte und Pisten' : 'Lifte offen', frac(li.lifts)) : ''}${li.km ? fact('Pisten offen', frac(li.km) + ' km') : li.slopes ? fact('Pisten offen', frac(li.slopes)) : ''}${li.snow?.berg != null ? fact('Schneehöhe Berg', li.snow.berg + ' cm') : ''}${li.snow?.tal != null ? fact('Schneehöhe Tal', li.snow.tal + ' cm') : ''}</div><p class="sub" style="font-size:13.5px">Laut <a href="${esc(li.url)}" target="_blank" rel="noopener">Skigebiet</a>, abgerufen ${new Date(li.at).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr${li.note && !li.note.includes('zusammen') ? ', ' + esc(li.note) : ''}.</p>` : '<div class="card">Hier gibt es den Stand noch nicht automatisch. Bitte unten beim Skigebiet nachsehen.</div>'}
+  <h3>Tagesverlauf</h3><div class="card scroll"><table><tr><th>Uhr</th><th>Grad</th><th>Sonne</th><th>Wolken</th><th>Schnee</th><th>Böen</th></tr>${d.hours.map(x => `<tr><td>${x[0]}</td><td>${x[1]}°</td><td>${x[3]} Min.</td><td>${x[5]} %</td><td>${x[4] ? x[4].toLocaleString('de-DE') + ' cm' : '–'}</td><td>${x[2]}</td></tr>`).join('')}</table></div>
+  <h3>Lawinenlage</h3><div class="card">${l ? `<b>Stufe ${l.max} von 5</b> ${['', 'gering', 'mäßig', 'erheblich', 'groß', 'sehr groß'][l.max]}${l.high && l.low && l.high !== l.low ? `, oben ${l.high}, unten ${l.low}` : ''}<p class="sub">${a ? 'Bericht für diesen Tag.' : `Letzter Bericht vom ${fmt(l.date, { day: 'numeric', month: 'long' })}. Für deinen Tag gibt es noch keinen.`}${l.max >= 3 ? ' <span class="warn">Abseits der Pisten kritisch.</span>' : ''}</p>` : 'Gerade kein Bericht verfügbar.'}<p class="sub">Abseits der Piste entscheidet immer der volle Lagebericht: <a href="https://avalanche.report/">avalanche.report</a> oder <a href="https://lawinen.report/">lawinen.report</a>.</p></div>
+  <h3>So kommen die ${s.score} Punkte zustande</h3><div class="card bars">${Object.keys(PREFS[S.pref].w).map(k => `<div class="bar"><span>${N[k]}</span><i style="--p:${Math.round(s.parts[k])}%"></i><span class="num">${Math.round(s.parts[k])}</span></div>`).join('')}${s.f < .995 ? `<p class="sub" style="font-size:14px">Weil nicht alles offen ist: ${s.base} auf ${s.score} Punkte.</p>` : ''}${dr ? `<p class="sub" style="font-size:14px">In der Rangliste kommen für die Anfahrt bis zu 10 Punkte Abzug dazu.</p>` : ''}</div>
+  <h3>Pisten</h3><div class="card"><b>Rund ${km} km</b>, ${r.bottom.toLocaleString('de-DE')} bis ${r.top.toLocaleString('de-DE')} m<div class="km"><i class="d-easy" style="--f:${r.km.blau}"></i><i class="d-intermediate" style="--f:${r.km.rot}"></i><i class="d-advanced" style="--f:${r.km.schwarz}"></i></div><p class="sub">${r.km.blau} km blau, ${r.km.rot} km rot, ${r.km.schwarz} km schwarz</p>
+  <ul class="runs">${r.runs.map(x => `<li><span><i class="dot d-${x.d}"></i>${esc(x.n)}</span><span>${x.km.toLocaleString('de-DE')} km, ${x.hm} Hm</span></li>`).join('')}</ul></div>
+  <h3>Snowpark</h3><div class="card">${r.park ? `${r.parks.map(esc).join(', ') || 'Vorhanden'}<p class="sub">Ob der Park gerade offen ist, steht beim Skigebiet.</p>` : 'Kein größerer Park bekannt.'}</div>
+  <h3>Nächste 7 Tage am Berg</h3><div class="card scroll"><table><tr><th>Tag</th><th>Grad</th><th>Sonne</th><th>Schnee</th><th>Böen</th><th>Punkte</th></tr>${D.slice(Math.max(0, Math.min(D.indexOf(S.date) - 1, D.length - 7))).slice(0, 7).map(x => { const y = W.by[id][x]; return `<tr class="${x === S.date ? 'on' : ''}"><td>${fmt(x, { weekday: 'short', day: 'numeric' })}</td><td>${Math.round(y.temp)}°</td><td>${h(y.sun)} h</td><td>${Math.round(y.snowDay)} cm</td><td>${y.gust}</td><td>${sc(r, y, x, S.pref).score}</td></tr>`; }).join('')}</table></div>
+  <h3>Anfahrt</h3><div class="card">${dr ? `<b>${hm(dr.min)}</b> ab ${esc(S.start.name)}, ohne Stau` : 'Fahrzeit gerade nicht verfügbar'}<p class="sub">Schnellste Talstation: ${esc(at.n)}, ${at.z.toLocaleString('de-DE')} m</p></div>
+  <div class="btns"><a class="btn p" href="https://maps.apple.com/?daddr=${at.lat},${at.lon}&dirflg=d">Route in Karten öffnen</a><a class="btn" href="${esc(r.web)}" target="_blank" rel="noopener">Lifte, Tickets, Pistenplan beim Skigebiet</a></div>${foot()}`;
+}
+function route() {
+  const id = location.hash.slice(1), on = !!id; $('#detail').hidden = !on; $('#home').hidden = on;
+  if (on) { detail(id); scrollTo(0, 0); } else { home(); scrollTo(0, route.y || 0); }
+}
+
+function settings() {
+  const opt = v => [60, 90, 120, 150, 180, 210, 240, 300].map(m => `<option value="${m}" ${m === v ? 'selected' : ''}>${hm(m)}</option>`).join('');
+  const el = $('#settings');
+  el.innerHTML = `<h2>Anfahrt</h2><label for="q">Startort, aktuell ${esc(S.start.name)}</label><input id="q" type="search" placeholder="z. B. Murnau" autocomplete="off"><div id="found"></div>
+  <label for="m1">Höchstens bei einem Tag</label><select id="m1">${opt(S.max1)}</select><label for="mN">Höchstens bei mehreren Tagen</label><select id="mN">${opt(S.maxN)}</select>
+  <div class="btns"><button class="btn p" data-act="close">Fertig</button></div>`;
+  let t, seq = 0;
+  $('#q').oninput = e => { clearTimeout(t); const q = e.target.value.trim(), n = ++seq; if (q.length < 3) { $('#found').innerHTML = ''; return; }
+    t = setTimeout(async () => { let H; try { const f = await searchPlace(q); H = f.length ? f.map((p, i) => `<button data-place="${i}">${esc(p.name)}<small>${esc(p.sub)}</small></button>`).join('') : '<p class="hint">Nichts gefunden. Versuch es mit dem Ortsnamen statt der Postleitzahl.</p>'; if (n === seq) S.found = f; } catch { H = '<p class="hint">Ortssuche gerade nicht erreichbar.</p>'; } if (n === seq) $('#found').innerHTML = H; }, 350); };
+  $('#m1').onchange = e => { S.max1 = +e.target.value; store.set('max1', S.max1); };
+  $('#mN').onchange = e => { S.maxN = +e.target.value; store.set('maxN', S.maxN); };
+  el.onclose = route; el.showModal();
+}
+async function drive() { try { DR = await loadDrive(S.start); driveErr = false; } catch { DR = null; driveErr = true; } }
+async function boot(force) {
+  if (!W) $('#home').innerHTML = '<p class="load">Wetter für 22 Skigebiete wird geladen …</p>';
+  try { [W, AV, LI] = await Promise.all([loadWeather(force), loadAvalanche(), loadLifts(), drive()]); route(); }
+  catch { $('#home').innerHTML = '<p class="load">Das Wetter konnte nicht geladen werden.<br><br><button class="btn" data-act="reload">Nochmal versuchen</button></p>'; }
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const { pref, date, open, act, place } = b.dataset;
+  if (pref) { S.pref = pref; store.set('pref', pref); home(); }
+  else if (date) { S.date = date; home(); }
+  else if (open) { route.y = scrollY; location.hash = open; }
+  else if (place) { S.start = S.found[+place]; store.set('start', S.start); $('#found').innerHTML = '<p class="hint">Fahrzeiten werden berechnet …</p>'; await drive(); $('#settings').close(); }
+  else if (act === 'back') location.hash = '';
+  else if (act === 'less') { S.days--; home(); } else if (act === 'plus') { S.days++; home(); }
+  else if (act === 'all') { S.all = !S.all; home(); } else if (act === 'settings') settings();
+  else if (act === 'close') $('#settings').close(); else if (act === 'reload') { b.textContent = 'Lädt …'; boot(true); }
+});
+addEventListener('hashchange', route);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && W && Date.now() - W.at > 3600e3) boot(); });
+boot();

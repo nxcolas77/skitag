@@ -1,0 +1,237 @@
+{
+ "99cef648d8": {
+  "lifts": [
+   20,
+   25
+  ],
+  "slopes": [
+   27,
+   32
+  ],
+  "note": "nur Hochzillertal, ohne Hochfügen",
+  "at": 1797884007276,
+  "url": "https://www.hochzillertal.com/skiregion/schneebericht"
+ },
+ "0e7ba1fd10": {
+  "lifts": [
+   52,
+   56
+  ],
+  "note": "Lifte und Pisten zusammen",
+  "at": 1797884007276,
+  "url": "https://www.zillertal.at/lifte"
+ },
+ "bbbfaa2781": {
+  "lifts": [
+   50,
+   52
+  ],
+  "km": [
+   127,
+   150
+  ],
+  "snow": {
+   "berg": 170,
+   "tal": null
+  },
+  "at": 1797884007276,
+  "url": "https://www.zillertalarena.com/winter/"
+ },
+ "180faeea32": {
+  "lifts": [
+   71,
+   null
+  ],
+  "slopes": [
+   104,
+   null
+  ],
+  "at": 1797884007276,
+  "url": "https://www.saalbach.com/de/live-info/lifte-und-pisten"
+ },
+ "78e5f98d85": {
+  "lifts": [
+   28,
+   31
+  ],
+  "km": [
+   136.7,
+   147.2
+  ],
+  "snow": {
+   "berg": 142,
+   "tal": 20
+  },
+  "at": 1797884007276,
+  "url": "https://www.soelden.com/de"
+ },
+ "f94a892361": {
+  "lifts": [
+   21,
+   25
+  ],
+  "km": [
+   93.3,
+   111.9
+  ],
+  "snow": {
+   "berg": 125,
+   "tal": 36
+  },
+  "at": 1797884007276,
+  "url": "https://www.gurgl.com/de"
+ },
+ "99f28adeac": {
+  "slopes": [
+   19,
+   40
+  ],
+  "lifts": [
+   19,
+   25
+  ],
+  "snow": {
+   "berg": 120,
+   "tal": null
+  },
+  "at": 1797884007276,
+  "url": "https://www.stubaier-gletscher.com/stubai-live/"
+ },
+ "a12bb085d8": {
+  "slopes": [
+   25,
+   34
+  ],
+  "at": 1797884007276,
+  "url": "https://www.kuehtai.info/winter/pistenplan/"
+ },
+ "4d065e674f": {
+  "lifts": [
+   6,
+   9
+  ],
+  "slopes": [
+   11,
+   30
+  ],
+  "snow": {
+   "berg": 90,
+   "tal": 80
+  },
+  "note": "nur Axamer Lizum, ohne Muttereralm",
+  "at": 1797884007276,
+  "url": "https://www.axamer-lizum.at/winter/skigebiet"
+ },
+ "0eb3f50550": {
+  "lifts": [
+   82,
+   85
+  ],
+  "km": [
+   226,
+   300
+  ],
+  "snow": {
+   "berg": 185,
+   "tal": null
+  },
+  "at": 1797884007276,
+  "url": "https://www.skiarlberg.at/en/live-info/ski-runs"
+ },
+ "e587928ea7": {
+  "lifts": [
+   38,
+   38
+  ],
+  "snow": {
+   "berg": 130,
+   "tal": null
+  },
+  "at": 1797884007276,
+  "url": "https://www.serfaus-fiss-ladis.at/de/winterurlaub/skigebietsstatus-und-pistenplan"
+ },
+ "d5a7de3062": {
+  "lifts": [
+   13,
+   15
+  ],
+  "snow": {
+   "berg": 60,
+   "tal": 20
+  },
+  "at": 1797884007276,
+  "url": "https://www.bergbahnen-langes.at/winter/anlagen-pisten/"
+ },
+ "9e8a091097": {
+  "lifts": [
+   7,
+   8
+  ],
+  "slopes": [
+   8,
+   12
+  ],
+  "snow": {
+   "berg": 129,
+   "tal": 0
+  },
+  "at": 1797884007276,
+  "url": "https://zugspitze.de/anlagen"
+ },
+ "fa473fa12a": {
+  "lifts": [
+   13,
+   17
+  ],
+  "slopes": [
+   13,
+   24
+  ],
+  "at": 1797884007276,
+  "url": "https://zugspitze.de/anlagen"
+ },
+ "8a5063e324": {
+  "lifts": [
+   10,
+   13
+  ],
+  "km": [
+   23.5,
+   null
+  ],
+  "at": 1797884007276,
+  "url": "https://www.ok-bergbahnen.com/info-service/anlagen-pistenstatus/"
+ },
+ "a4ab6152ad": {
+  "lifts": [
+   7,
+   7
+  ],
+  "km": [
+   10,
+   null
+  ],
+  "at": 1797884007276,
+  "url": "https://www.ok-bergbahnen.com/info-service/anlagen-pistenstatus/"
+ },
+ "1fd29b0215": {
+  "lifts": [
+   75,
+   83
+  ],
+  "slopes": [
+   142,
+   180
+  ],
+  "at": 1797884007276,
+  "url": "https://www.schladming-dachstein.at/de/aktivitaeten/skifahren"
+ },
+ "3768b8c925": {
+  "lifts": [
+   30,
+   30
+  ],
+  "at": 1797884007276,
+  "url": "https://www.dreizinnen.com/de/die-bergbahnen/info-service/betriebszeiten-aufstiegsanlagen"
+ }
+}
