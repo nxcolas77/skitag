@@ -38,7 +38,7 @@ export function circuits(N, st = { closed: new Set(), known: new Set() }) {
 }
 
 // d: Tageswetter, sight: 0–100, pref: piste|powder|park
-export function recommend(N, d, sight, pref, st) {
+export function recommend(N, d, sight, pref, st = { closed: new Set(), known: new Set() }) {
   const C = circuits(N, st).filter(c => !c.liftClosed && c.runs.length && c.vert >= 80);
   if (!C.length) return null;
   const hi = Math.max(...C.map(c => c.top)), lo = Math.min(...C.map(c => c.bot)), span = Math.max(1, hi - lo);
