@@ -29,7 +29,7 @@ export function circuits(N, st = { closed: new Set(), known: new Set() }) {
     const deg = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360, mix = Math.hypot(x, y) / len;
     const diffs = [...new Set(R.map(r => r.f[3]).filter(Boolean))].sort((a, b) => RANK[a] - RANK[b]);
     const seen = new Set(), names = [];  // je Piste einmal, am längsten Stück zuerst
-    R.filter(r => r.f[1] || r.f[2]).sort((a, b) => b.a.len - a.a.len).forEach(r => { const k = r.f[1] || r.f[2]; if (seen.has(k)) return; seen.add(k); names.push(r.f[1] || `Nr. ${r.f[2]}`); });
+    R.filter(r => (r.f[1] || r.f[2]) && !/aufstieg|skitour/i.test(r.f[1] || '')).sort((a, b) => b.a.len - a.a.len).forEach(r => { const k = r.f[1] || r.f[2]; if (seen.has(k)) return; seen.add(k); names.push(r.f[1] || `Nr. ${r.f[2]}`); });
     const runMin = R.length ? Math.max(...R.map(r => sec[r.j] || 0)) : 0;
     return { li, name: L[1] || 'Lift ohne Namen', type: L[3], top: top[2] || 0, bot: bot[2] || 0, vert: (top[2] || 0) - (bot[2] || 0),
       liftClosed: st.closed.has(li), liftKnown: st.known.has(li), runs: open, allRuns: runs, diffs, names, deg, mix, km: len / 1000,
@@ -42,11 +42,13 @@ export function recommend(N, d, sight, pref, st) {
   const C = circuits(N, st).filter(c => !c.liftClosed && c.runs.length && c.vert >= 80);
   if (!C.length) return null;
   const hi = Math.max(...C.map(c => c.top)), lo = Math.min(...C.map(c => c.bot)), span = Math.max(1, hi - lo);
+  const parkAt = {}; for (const [name, kind, , , lifts] of N.pk || []) if (kind === 'park') for (const i of lifts) parkAt[i] ??= name;
   const fog = sight < 45, clear = sight >= 70, windy = d.gust >= 55, cold = d.temp <= -12, warm = d.temp >= 2 || d.warm48 >= 6, sunny = d.sun >= 2.5;
   const am = d.hours.filter(h => h[0] < 12).reduce((s, h) => s + h[3], 0), pm = d.hours.filter(h => h[0] >= 12).reduce((s, h) => s + h[3], 0);
   const score = (c, half) => {
     const why = [], alt = (c.top - lo) / span; let s = Math.min(c.vert, 900) / 900 * 30 + Math.min(c.km, 6) / 6 * 15;
     if (pref === 'powder') { const r = c.diffs.includes('route') ? 25 : c.diffs.includes('schwarz') ? 14 : 0; s += r + alt * 20; if (r) why.push(c.diffs.includes('route') ? 'Skirouten, dort bleibt Neuschnee liegen' : 'schwarze Pisten'); }
+    else if (pref === 'park' && parkAt[c.li]) { s += 25; why.push(`${parkAt[c.li]} in der Runde`); }
     else { const easy = c.diffs.some(x => x === 'rot' || x === 'blau'); s += easy ? 12 : -10; if (SLOW.has(c.type)) s -= 12; }
     if (fog) { s += (1 - alt) * 35; if (c.top < 1900) why.push('bleibt eher unter den Wolken, Bäume geben Kontrast'); else if (alt < .45) why.push('liegt tiefer als der Rest, meist bessere Sicht'); }
     else if (clear) { s += alt * 15; if (alt > .6 && c.top > 1800) why.push('oben, mit Weitsicht'); }
@@ -68,4 +70,16 @@ export function recommend(N, d, sight, pref, st) {
     const p = pick(half, used); if (!p) break; used.add(p.c.li); out.push(p);
   }
   return { list: out, split, fog, any: st.known.size > 0 };
+}
+
+// Snowparks (park) und Funslopes (fun) aus OpenStreetMap, mit dem Lift, der hinführt. Bei schlechter Sicht zuerst die tiefen.
+export function parkTips(N, sight, st = { closed: new Set(), known: new Set() }) {
+  const P = (N.pk || []).map(([name, kind, , z, lifts]) => {
+    const L = lifts.map(i => ({ name: N.f[i][1] || 'Lift', closed: st.closed.has(i), known: st.known.has(i) }));
+    const open = L.filter(l => !l.closed);
+    return { name, kind, z, lifts: (open.length ? open : L).map(l => l.name), closed: L.length > 0 && !open.length, known: L.some(l => l.known) };
+  });
+  const top = Math.max(0, ...P.map(p => p.z)), low = Math.min(...P.map(p => p.z));
+  const s = p => (p.kind === 'park' ? 30 : 0) - (p.closed ? 100 : 0) + (sight < 45 && top > low ? (top - p.z) / (top - low) * 25 : 0);
+  return P.sort((a, b) => s(b) - s(a));
 }

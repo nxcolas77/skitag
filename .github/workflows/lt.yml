@@ -1,0 +1,25 @@
+name: lt
+on: push
+jobs:
+  t:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/test_sw.mjs
+      - run: |
+          cat > /tmp/t.mjs <<'X'
+          import fs from 'fs';
+          globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(u.replace(/\?.*/, ''))) });
+          const M = await import(process.cwd() + '/route.js'), T = await import(process.cwd() + '/tips.js'), Nn = await import(process.cwd() + '/night.js'), F = await import(process.cwd() + '/figure.js'), P = await import(process.cwd() + '/plan.js');
+          for (const f of fs.readdirSync('net')) { const id = f.slice(0, 10), N = await M.loadNet(id);
+            const d = { gust: 25, temp: -4, warm48: 0, sun: 6, hours: [9,10,11,12,13,14,15,16].map(h => [h, -4, 20, 55, 0, 10]) };
+            const R = T.recommend(N, d, 85, 'park'), K = T.parkTips(N, 30);
+            console.log(id, '|', R?.list.map(p => p.c.name + ' (' + p.why.join('; ') + ')').join(', '), '| Parks:', K.slice(0, 3).map(p => p.name + '/' + p.kind + '/' + p.lifts[0]).join(', ')); }
+          for (const d of ['2026-12-22','2026-12-23','2026-12-26','2027-01-12','2027-03-20']) console.log(d, Object.keys(Nn.NIGHT).filter(id => Nn.nightOn(id, d)).join(','));
+          const o = P.outfit({ snowSki: 0, rainSki: 0, gust: 20, sun: 6, low: 10, fresh: 30, temp: -6, warm48: 0 }, { feels: -9 }, 'powder', 3);
+          const svg = F.figure(o); console.log('svg', svg.length, svg.includes('#d9452b'), F.layers(o).map(l => l.n).join(' > '));
+          X
+          node /tmp/t.mjs
