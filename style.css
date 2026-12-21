@@ -88,3 +88,4 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 
 .pl.wide{grid-column:1/-1}
 .passes p{font-size:14.5px;margin:10px 0}.passes .sub{font-size:13px}
+.night{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;margin-top:10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:18px}.night small{font-size:12.5px;color:var(--mut)}.night b{font-size:16px}.night span{font-size:14px;color:var(--mut)}

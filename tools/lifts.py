@@ -42,6 +42,10 @@ def kitz(s, t):
 def ehrwald(s, t):
     a = between(s, '<h4>Ehrwalder Almbahn</h4>', '<h4>'); return dict(lifts=count(a, r'icons/open\.png', r'icons/closed\.png'))
 def hintertux(s, t): return dict(lifts=pair(t, r'Gletscherwelt Zillertal 3000 (\d+)/(\d+) Anlagen'), note='Lifte und Pisten zusammen, ganze Ski- und Gletscherwelt Zillertal 3000')
+# Liste mit Geöffnet/Geschlossen je Anlage, bis 'Zuletzt aktualisiert'
+def statuslist(s, t):
+    a = ' '.join(re.findall(r'(?:Status Lift Betriebszeiten Länge Höhendifferenz|Status Anlage Länge)(.*?)Zuletzt aktualisiert', t)); assert a, 'Liste fehlt'
+    return dict(lifts=count(a, r'\bGeöffnet\b', r'\bGeschlossen\b'))
 def ok(*names):
     def f(s, t):
         L = [0, 0]; km = 0
@@ -72,6 +76,8 @@ SRC = {
  '9e8a091097': (ZG, zugspitze), 'fa473fa12a': (ZG, garmisch),
  '8a5063e324': (OK, ok('Fellhorn', 'Kanzelwand')), 'a4ab6152ad': (OK, ok('Nebelhorn')),
  '1fd29b0215': ('https://www.schladming-dachstein.at/de/aktivitaeten/skifahren', schladming),
+ '337c8cd2d6': ('https://www.steinplatte.tirol/de/liftstatus.html', statuslist),
+ 'd98cdd6d5e': ('https://www.alpenbahnen-spitzingsee.de/de/liftstatus.html', statuslist),
  '3768b8c925': ('https://www.dreizinnen.com/de/die-bergbahnen/info-service/betriebszeiten-aufstiegsanlagen', dreizinnen),
 }
 RENDER = {SRC[i][0] for i in ('1eeb56a801', '37ee9c6ba5')}

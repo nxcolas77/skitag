@@ -36,6 +36,8 @@ export const TICKETS = {
   '8a5063e324': { p: [72.9, 56.1, 31.3], pass: [], note: 'Gilt in allen Oberstdorfer Gebieten', url: 'https://www.ok-bergbahnen.com/preise/' },
   'a4ab6152ad': { p: [72.9, 56.1, 31.3], pass: [], note: 'Gilt in allen Oberstdorfer Gebieten', url: 'https://www.ok-bergbahnen.com/preise/' },
   '1fd29b0215': { p: [81.5, 61, 41], pass: [], note: 'Online ab 69,50 €', url: 'https://www.schladming-dachstein.at/de/urlaub-planen/tickets-preise/ski-tickets' },
+  '337c8cd2d6': { p: [66, 49.5, 33], pass: ['snow'], note: 'Super-Dienstag 43 € für alle: 12., 19., 26. Januar und 9., 16., 23. März', url: 'https://www.steinplatte.tirol/de/preise-winter.html' },
+  'd98cdd6d5e': { p: [53, 46, 25], pass: [], note: 'Ab 14 Uhr 24 €, Nachtskilauf 26 €', url: 'https://www.alpenbahnen-spitzingsee.de/media/a18538-alpenplus-folder-pistenplan-spitzingsee2026-27-web-2.pdf' },
   '3768b8c925': { p: [83, 58, 58], pass: [], note: 'Junior gilt bis 17, Kinder bis 7 mit Erwachsenem gratis', url: 'https://www.dreizinnen.com/de/skifahren/tickets-preise/tickets-preise' },
 };
 

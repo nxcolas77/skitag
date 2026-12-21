@@ -57,7 +57,7 @@ const PLACE = { 'Hochzillertal I': 'Kaltenbach', '8er Jet': 'Hochfügen', 'Penke
   'Gaislachkoglbahn I': 'Sölden', 'Festkoglbahn': 'Obergurgl', 'Eisgratbahn 1': 'Mutterbergalm', 'KaiserBahn': 'Kühtai', 'Hoadlbahn': 'Axamer Lizum',
   'Muttereralmbahn': 'Mutters', 'Nassereinbahn': 'St. Anton', 'Galzigbahn': 'St. Anton', 'Albonabahn I': 'Stuben', 'Sonnenbahn Ladis-Fiss': 'Ladis',
   'Schönjochbahn I': 'Fiss', 'Komperdellbahn': 'Serfaus', 'Ehrwalder Almbahn': 'Ehrwald', 'Grubigsteinbahn': 'Lermoos', 'Seilbahn Zugspitze': 'Eibsee',
-  'Tiroler Zugspitzbahn': 'Ehrwald', 'Hausbergbahn': 'Garmisch', 'Kreuzeckbahn': 'Garmisch', 'Fellhornbahn I': 'Oberstdorf', 'Kanzelwandbahn': 'Riezlern',
+  'Tiroler Zugspitzbahn': 'Ehrwald', 'Gondelbahn Steinplatte': 'Waidring', 'Gondelbahn Seegatterl': 'Reit im Winkl', 'Stümpflingbahn': 'Spitzingsee', 'Suttenbahn': 'Rottach-Egern', 'Hausbergbahn': 'Garmisch', 'Kreuzeckbahn': 'Garmisch', 'Fellhornbahn I': 'Oberstdorf', 'Kanzelwandbahn': 'Riezlern',
   'Nebelhornbahn Sektion I': 'Oberstdorf', 'Planaibahn I': 'Schladming', 'Hauser Kaiblingbahn': 'Haus im Ennstal', 'Vierschach-Helm': 'Vierschach', 'Helmjet Sexten': 'Sexten' };
 export const station = a => {
   const n = a.n.replace(/^\d+[A-Z]+ (.+)$/, '$1bahn').replace(/ (Sektion )?(I|1)$/, ''), o = PLACE[a.n];

@@ -30,6 +30,9 @@ export function digest(m, v) {
       vTemp: r1(mean(v.hourly.temperature_2m.slice(o + 9, o + 17))), vSnow: r1(sum(v.hourly.snowfall.slice(o, o + 24))),
       hours: [9, 10, 11, 12, 13, 14, 15, 16].map(x => [x, Math.round(H.temperature_2m[o + x]), Math.round(H.wind_gusts_10m[o + x]),
         Math.round((H.sunshine_duration[o + x] ?? 0) / 60), r1(H.snowfall[o + x]), Math.round(H.cloud_cover[o + x])]),
+      // Abends 18 bis 21 Uhr, fürs Nachtskifahren (Schnee/Regen wieder je Stunde davor)
+      eve: { temp: r1(mean(H.temperature_2m.slice(o + 18, o + 22))), gust: Math.round(Math.max(...H.wind_gusts_10m.slice(o + 18, o + 22))),
+        snow: r1(sum(H.snowfall.slice(o + 19, o + 23))), rain: r1(sum(H.rain.slice(o + 19, o + 23))), low: Math.round(mean(H.cloud_cover_low.slice(o + 18, o + 22))) },
     };
   }
   return out;
@@ -37,7 +40,7 @@ export function digest(m, v) {
 
 export async function loadWeather(force) {
   const c = store.get('weather');
-  if (!force && c && c.v === 3 && Date.now() - c.at < 3600e3) return c;
+  if (!force && c && c.v === 4 && Date.now() - c.at < 3600e3) return c;
   const join = (f) => RESORTS.map(f).join(',');
   const url = (pts, vars) => `https://api.open-meteo.com/v1/forecast?latitude=${join(r => pts(r).lat)}&longitude=${join(r => pts(r).lon)}&elevation=${join(r => pts(r).z)}&hourly=${vars}&past_days=3&forecast_days=16&timezone=Europe%2FBerlin`;
   try {
@@ -45,7 +48,7 @@ export async function loadWeather(force) {
       get(url(r => r.mt, 'temperature_2m,snowfall,rain,sunshine_duration,wind_speed_10m,wind_gusts_10m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility')),
       get(url(r => r.access[0], 'temperature_2m,snowfall')),
     ]);
-    const w = { v: 3, at: Date.now(), by: Object.fromEntries(RESORTS.map((r, i) => [r.id, digest(m[i], v[i])])) };
+    const w = { v: 4, at: Date.now(), by: Object.fromEntries(RESORTS.map((r, i) => [r.id, digest(m[i], v[i])])) };
     store.set('weather', w); return w;
   } catch (e) { if (c) return { ...c, stale: true }; throw e; }
 }
@@ -67,7 +70,7 @@ export const latestDanger = (av, id) => { const d = Object.keys(av || {}).sort()
 
 // Fahrzeit ab Start zu allen Talstationen; pro Gebiet zählt die schnellste
 export async function loadDrive(s) {
-  const key = `drive:${s.lat},${s.lon}`, c = store.get(key); if (c) return c;
+  const key = `drive:${RESORTS.length}:${s.lat},${s.lon}`, c = store.get(key); if (c) return c;
   const pts = RESORTS.flatMap(r => r.access.map(a => ({ id: r.id, ...a })));
   const j = await get(`https://router.project-osrm.org/table/v1/driving/${s.lon},${s.lat};${pts.map(p => p.lon + ',' + p.lat).join(';')}?sources=0&annotations=duration`);
   const out = {};

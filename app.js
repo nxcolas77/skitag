@@ -4,6 +4,7 @@ import { dt, fmt, range, ahead, cap, dayScore, rankAll } from './core.js';
 import * as push from './push.js';
 import { LOGO } from './logo.js';
 import { departure, outfit, station, snowCast, LIFT_START, SETUP } from './plan.js';
+import { NIGHT, nightOn, nightRate } from './night.js';
 import { TICKETS, PASSES, CHECKED, SEASON, euro, ticketShort } from './tickets.js';
 import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
 
@@ -59,7 +60,7 @@ function home() {
       <p class="but">${LI[top.r.id] ? 'Heute ' + liftText(LI[top.r.id]) : 'Offene Lifte unbekannt, bitte beim Skigebiet prüfen'}</p>
       <div class="hours" style="--n:${bars.length}" aria-label="Sonne im Tagesverlauf">${bars.map(b => `<div><i style="--p:${Math.round(b[1])}%"></i>${b[0]}</div>`).join('')}</div>
       <p class="note">${S.days === 1 ? 'Sonne je Stunde' : 'Sonne je Tag'} · ${trust(sel.at(-1))}</p>
-    </button>${planCard(top)}${watchBar(top)}${change(top)}
+    </button>${planCard(top)}${watchBar(top)}${change(top)}${S.days === 1 ? nightHint() : ''}
     ${list.length ? `<h3>Alternativen</h3><div class="list">${list.map((x, i) => row(x, i + 2)).join('')}</div>` : ''}
     ${L.length > 6 ? `<button class="more" data-act="all">${S.all ? 'Weniger zeigen' : `Alle ${L.length} Gebiete zeigen`}</button>` : ''}`;
   }
@@ -91,6 +92,26 @@ function outfitCard(r, d, s, dr) {
     <div class="btns"><a class="btn p" href="${mapUrl(a)}">Route zur Talstation</a></div></div>
     <h3>Was du anziehst</h3><div class="card"><p><b class="hi">${esc(o.warmth)}</b></p><ul class="kit">${li('Oben', o.top.join(', '))}${li('Unten', o.legs.join(', '))}${li('Dazu', o.extra.join(', '))}${li('Brille', o.lens)}${li('Ski', o.ski)}${li('Rucksack', o.pack)}</ul>
     <p class="sub" style="font-size:13.5px">Grundlage: gefühlt ${Math.round(s.feels)} °C am Berg, Böen bis ${d.gust} km/h, ${String(d.sun).replace('.', ',')} Std. Sonne.${o.off ? ' Ob du abseits fahren kannst, entscheidet der Lagebericht, nicht die App.' : ''}</p></div>`;
+}
+// Nachtskifahren: Hinweis auf der Startseite und Karte beim Gebiet
+const clock = m => `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
+// Abfahrt zum Flutlicht: Feierabendverkehr eingerechnet, 25 Minuten fürs Umziehen
+const nightLeave = (n, dr) => { if (!dr) return null; const [hh, mm] = n.from.split(':').map(Number); return clock(hh * 60 + mm - dr.min * 1.3 - 10 - 25); };
+function nightHint() {
+  return Object.keys(NIGHT).map(id => {
+    const n = nightOn(id, S.date), r = RESORTS.find(x => x.id === id), d = W.by[id]?.[S.date]; if (!n || !r || !d) return '';
+    const e = nightRate(d.eve), dr = DR?.[id], go = nightLeave(n, dr);
+    return `<button class="night" data-open="${id}" data-to="night"><small>Am Abend: Nachtskifahren</small><b>${esc(r.name)}, ${n.from} bis ${n.to} Uhr</b>
+      <span>${e ? `<b class="hi">${e.t}</b>${e.minus.length ? ` (${esc(e.minus.join(', '))})` : ''} · ` : ''}${Math.round(d.eve.temp)} °C${e?.minus.some(x => x.startsWith('Böen')) ? '' : `, Böen ${d.eve.gust} km/h`}${dr ? ` · ${hm(dr.min)} Fahrt` : ''}${go ? `, los um ${go} Uhr` : ''} · ${euro(n.price[0])}</span></button>`;
+  }).join('');
+}
+function nightCard(id, d, dr) {
+  const n = NIGHT[id]; if (!n) return '';
+  const on = nightOn(id, S.date), e = nightRate(d.eve), go = nightLeave(n, dr), wd = n.days.map(x => ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][x]).join(' und ');
+  return `<h3 id="night">Nachtskifahren</h3><div class="card"><p><b>${wd}, ${n.from} bis ${n.to} Uhr</b> auf der ${esc(n.run)}</p>
+    ${on && e ? `<p style="margin-top:8px">An diesem Abend: <b class="hi">${e.t}</b>. ${esc(cap([...e.minus, ...e.plus].join(', ') || 'ruhiges Wetter'))}, ${Math.round(d.eve.temp)} °C${[...e.minus, ...e.plus].some(x => x.startsWith('Böen')) ? '' : `, Böen bis ${d.eve.gust} km/h`}.${go ? ` Losfahren um ${go} Uhr, mit Feierabendverkehr gerechnet.` : ''}</p>` : `<p class="sub" style="font-size:14px">An diesem Tag gibt es kein Flutlicht.</p>`}
+    <ul class="kit"><li><span>Erwachsene</span><b>${euro(n.price[0])}</b></li><li><span>Jugend</span><b>${euro(n.price[1])}</b></li><li><span>Kind</span><b>${euro(n.price[2])}</b></li></ul>
+    <p class="sub" style="font-size:13.5px">${esc(n.note)} Ob das Flutlicht wirklich läuft, steht beim <a href="${esc(n.url)}" target="_blank" rel="noopener">Skigebiet</a>.</p></div>`;
 }
 // Preise der Tageskarte und welche Saisonkarten gelten
 function ticketCard(id) {
@@ -158,7 +179,7 @@ function detail(id) {
   <ul class="runs">${r.runs.map(x => `<li><span><i class="dot d-${x.d}"></i>${esc(x.n)}</span><span>${x.km.toLocaleString('de-DE')} km, ${x.hm} Hm</span></li>`).join('')}</ul></div>
   <h3>Snowpark</h3><div class="card">${r.park ? `${r.parks.map(esc).join(', ') || 'Vorhanden'}<p class="sub">Ob der Park gerade offen ist, steht beim Skigebiet.</p>` : 'Kein größerer Park bekannt.'}</div>
   <h3>Nächste 7 Tage am Berg</h3><div class="card scroll"><table><tr><th>Tag</th><th>Grad</th><th>Sonne</th><th>Schnee</th><th>Böen</th><th>Punkte</th></tr>${D.slice(Math.max(0, Math.min(D.indexOf(S.date) - 1, D.length - 7))).slice(0, 7).map(x => { const y = W.by[id][x]; return `<tr class="${x === S.date ? 'on' : ''}"><td>${fmt(x, { weekday: 'short', day: 'numeric' })}</td><td>${Math.round(y.temp)}°</td><td>${h(y.sun)} h</td><td>${Math.round(y.snowDay)} cm</td><td>${y.gust}</td><td>${sc(r, y, x, S.pref).score}</td></tr>`; }).join('')}</table></div>
-  ${ticketCard(r.id)}
+  ${nightCard(r.id, d, dr)}${ticketCard(r.id)}
   <h3>Anfahrt</h3><div class="card">${dr ? `<b>${hm(dr.min)}</b> ab ${esc(S.start.name)}, ohne Stau` : 'Fahrzeit gerade nicht verfügbar'}<p class="sub">Schnellste Talstation: ${esc(station(at).text)}, ${at.z.toLocaleString('de-DE')} m</p></div>
   <div class="btns"><a class="btn p" href="${mapUrl(at)}">Route in Karten öffnen</a><a class="btn" href="${esc(r.web)}" target="_blank" rel="noopener">Lifte, Tickets, Pistenplan beim Skigebiet</a></div>${foot()}`;
 }
@@ -188,7 +209,7 @@ function settings() {
 }
 async function drive() { try { DR = await loadDrive(S.start); driveErr = false; } catch { DR = null; driveErr = true; } }
 async function boot(force) {
-  if (!W) $('#home').innerHTML = '<p class="load">Wetter für 22 Skigebiete wird geladen …</p>';
+  if (!W) $('#home').innerHTML = `<p class="load">Wetter für ${RESORTS.length} Skigebiete wird geladen …</p>`;
   try { [W, AV, LI] = await Promise.all([loadWeather(force), loadAvalanche(), loadLifts(), drive(), syncWatch()]); route(); }
   catch { $('#home').innerHTML = '<p class="load">Das Wetter konnte nicht geladen werden.<br><br><button class="btn" data-act="reload">Nochmal versuchen</button></p>'; }
 }

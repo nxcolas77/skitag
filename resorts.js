@@ -416,6 +416,69 @@ export const RESORTS = [
   "av": "AT-07-17-02"
  },
  {
+  "id": "337c8cd2d6",
+  "name": "Steinplatte – Winklmoosalm",
+  "region": "Waidring / Reit im Winkl",
+  "web": "https://www.steinplatte.tirol/",
+  "top": 1853,
+  "bottom": 768,
+  "mt": {
+   "lat": 47.6176,
+   "lon": 12.5716,
+   "z": 1582
+  },
+  "access": [
+   {
+    "n": "Gondelbahn Steinplatte",
+    "lat": 47.5874,
+    "lon": 12.565,
+    "z": 776
+   },
+   {
+    "n": "Gondelbahn Seegatterl",
+    "lat": 47.6575,
+    "lon": 12.5411,
+    "z": 768
+   }
+  ],
+  "km": {
+   "blau": 20,
+   "rot": 14,
+   "schwarz": 2
+  },
+  "park": 2,
+  "parks": [
+   "FUN-Park"
+  ],
+  "runs": [
+   {
+    "n": "Roßalmabfahrt",
+    "km": 1.5,
+    "hm": 117,
+    "d": "easy"
+   },
+   {
+    "n": "Scheiblberg",
+    "km": 1.0,
+    "hm": 162,
+    "d": "easy"
+   },
+   {
+    "n": "Zigeunerberg",
+    "km": 0.9,
+    "hm": 150,
+    "d": "easy"
+   },
+   {
+    "n": "Nordhang-Abfahrt",
+    "km": 0.7,
+    "hm": 204,
+    "d": "advanced"
+   }
+  ],
+  "av": "AT-05-21"
+ },
+ {
   "id": "180faeea32",
   "name": "Saalbach Hinterglemm Leogang Fieberbrunn",
   "region": "Pinzgau",
@@ -1178,6 +1241,69 @@ export const RESORTS = [
    }
   ],
   "av": "DE-BY-30"
+ },
+ {
+  "id": "d98cdd6d5e",
+  "name": "Spitzingsee",
+  "region": "Schliersee",
+  "web": "https://www.alpenbahnen-spitzingsee.de/",
+  "top": 1569,
+  "bottom": 981,
+  "mt": {
+   "lat": 47.6632,
+   "lon": 11.8498,
+   "z": 1422
+  },
+  "access": [
+   {
+    "n": "Stümpflingbahn",
+    "lat": 47.6606,
+    "lon": 11.8778,
+    "z": 1116
+   },
+   {
+    "n": "Suttenbahn",
+    "lat": 47.6561,
+    "lon": 11.8324,
+    "z": 981
+   }
+  ],
+  "km": {
+   "blau": 4,
+   "rot": 9,
+   "schwarz": 3
+  },
+  "park": 0,
+  "parks": [
+   "Funpark"
+  ],
+  "runs": [
+   {
+    "n": "Sutten-Talabfahrt",
+    "km": 2.3,
+    "hm": 500,
+    "d": "intermediate"
+   },
+   {
+    "n": "Grünsee-Abfahrt",
+    "km": 2.2,
+    "hm": 525,
+    "d": "advanced"
+   },
+   {
+    "n": "Stümpfling-Talabfahrt",
+    "km": 1.5,
+    "hm": 326,
+    "d": "intermediate"
+   },
+   {
+    "n": "Dreitannenhang",
+    "km": 1.4,
+    "hm": 224,
+    "d": "easy"
+   }
+  ],
+  "av": "DE-BY-42"
  },
  {
   "id": "8a5063e324",
