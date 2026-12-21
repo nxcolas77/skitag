@@ -92,3 +92,4 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 .way{list-style:none;margin:10px 0;padding:0}.way li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:15px}.way li:first-child{border-top:0}.way small{color:var(--mut);white-space:nowrap}.way .ic{font-size:18px;line-height:1.2}
 .tag{font-style:normal;font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;color:#fff;white-space:nowrap}.t-blau{background:#3b82f6}.t-rot{background:#ef4444}.t-schwarz{background:#111}.t-route{background:#f59e0b}
 .sketch{width:100%;height:auto;margin-top:8px;background:#f4f7f9;border-radius:14px}
+.tips .ic{font-weight:700;color:var(--mut);font-size:15px}.tips .when{display:block;text-transform:uppercase;letter-spacing:.04em;font-size:11.5px}

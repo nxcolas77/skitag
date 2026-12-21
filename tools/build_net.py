@@ -126,6 +126,28 @@ def reach(n, edges, starts, rev=False):
             if w not in seen: seen.add(w); st.append(w)
     return seen
 
+# Runden je Lift: Pisten, die von der Bergstation (nur bergab/zu Fuß) wieder zur Talstation führen
+SMALL = {'magic_carpet', 'rope_tow'}
+def basins(n, e, F):
+    fwd, rev = defaultdict(list), defaultdict(list)
+    for a, b, t, k, f in e:
+        if k in (0, 2): fwd[a].append(b); rev[b].append(a)
+    def walk(start, adj):
+        seen, st = {start}, [start]
+        while st:
+            for w in adj[st.pop()]:
+                if w not in seen: seen.add(w); st.append(w)
+        return seen
+    out = []
+    for i, f in enumerate(F):
+        if f[0] != 'l' or f[3] in SMALL: continue
+        top, bot = f[4][1], f[4][0]
+        if (n[top][2] or 0) - (n[bot][2] or 0) < 60: continue  # Übungslifte
+        A, B = walk(top, fwd), walk(bot, rev)
+        runs = [j for j, g in enumerate(F) if g[0] == 'p' and g[4][0] in A and g[4][-1] in B]
+        if runs: out.append([i, runs])
+    return out
+
 def main(sub, resorts_js, out, report=None, huts=None):
     D = json.load(open(sub)); s = open(resorts_js).read(); RES = json.loads(s[s.index('['):s.rindex(']') + 1])
     os.makedirs(out, exist_ok=True); lines = []
@@ -161,7 +183,7 @@ def main(sub, resorts_js, out, report=None, huts=None):
             # Am Berg statt im Dorf: in 800 m Umkreis liegt das Netz mindestens 40 m tiefer
             low = min((q[2] or z) for q in n if abs(q[0] - n[v][0]) < .0072 and abs(q[1] - n[v][1]) < .0105)
             if z - low >= 40: hut.append([nm, v]); seen.add(key(nm))
-        json.dump({'id': r['id'], 'n': n, 'e': e, 'f': F, 'car': car, 'h': sorted(hut), 'lt': [i for i, f in enumerate(F) if f[0] == 'l' and f[4][1] in home], 'q': [round(ok_home, 2), round(ok_go, 2)]},
+        json.dump({'id': r['id'], 'n': n, 'e': e, 'f': F, 'car': car, 'h': sorted(hut), 'lt': [i for i, f in enumerate(F) if f[0] == 'l' and f[4][1] in home], 'b': basins(n, e, F), 'q': [round(ok_home, 2), round(ok_go, 2)]},
                   open(os.path.join(out, r['id'] + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
         lines.append(f"{r['name'][:30]:30} Lifte {len(tops):3} Pisten {sum(f[0]=='p' for f in F):4} Talst. {len(car)}/{len(r['access'])} "
                      f"zurück zum Auto {ok_home:4.0%} erreichbar {ok_go:4.0%} Hütten {len(hut):3} | {os.path.getsize(os.path.join(out, r['id'] + '.json'))//1024} kB | Lücken: {', '.join(bad[:8])}")

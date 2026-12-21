@@ -16,10 +16,12 @@ jobs:
           cat > /tmp/t.mjs <<'X'
           import fs from 'fs';
           globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(u.replace(/\?.*/, ''))) });
-          const M = await import(process.cwd() + '/route.js'), S = await import(process.cwd() + '/status.js');
+          const M = await import(process.cwd() + '/route.js'), S = await import(process.cwd() + '/status.js'), T = await import(process.cwd() + '/tips.js');
           const L = JSON.parse(fs.readFileSync('/tmp/l.json'));
           for (const f of fs.readdirSync('net')) { const id = f.slice(0, 10), N = await M.loadNet('net/' + f.slice(0, -5) === '' ? '' : id);
             const P = M.places(N); let ok = 0; for (const p of P) if (M.route(N, p.v, N.car)) ok++;
-            const st = S.closedFeatures(N, L[id]); console.log(id, `${ok}/${P.length} Wege`, 'zugeordnet', st.known.size, 'zu', st.closed.size); }
+            const st = S.closedFeatures(N, L[id]); const d = { gust: 25, temp: -4, warm48: 0, sun: 6, hours: [9,10,11,12,13,14,15,16].map(h => [h, -4, 20, 55, 0, 10]) };
+            const R = T.recommend(N, d, 85, 'piste', st), R2 = T.recommend(N, { ...d, sun: 0 }, 20, 'powder', st);
+            console.log(id, `${ok}/${P.length} Wege`, 'zugeordnet', st.known.size, 'zu', st.closed.size, '|', R?.list.map(p => p.c.name).join(', '), '|', R2?.list.map(p => p.c.name).join(', ')); }
           X
           node /tmp/t.mjs
