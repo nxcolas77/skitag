@@ -6,9 +6,10 @@ import { LOGO } from './logo.js';
 import { departure, outfit, station, snowCast, SETUP } from './plan.js';
 import { liftStart } from './hours.js';
 import { closedFeatures } from './status.js';
-import { recommend } from './tips.js';
+import { recommend, parkTips } from './tips.js';
+import { figure, layers } from './figure.js';
 import { loadNet, nearest, places, carNodes, route as findRoute, stepText, sketch, meters } from './route.js';
-import { NIGHT, nightOn, nightRate } from './night.js';
+import { NIGHT, nightOn, nightRate, dayText as nightDays } from './night.js';
 import { TICKETS, PASSES, CHECKED, SEASON, euro, ticketShort } from './tickets.js';
 import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
 
@@ -94,27 +95,34 @@ function outfitCard(r, d, s, dr) {
   return `<h3 id="outfit">Dein Plan</h3><div class="card"><ul class="kit">${li('Ziel', station(a).text)}${dp ? li('Ankommen', dp.arrive + ' Uhr') + li('Losfahren', `${dp.low} Uhr, bei viel Verkehr ${dp.high} Uhr`) : ''}</ul>
     <p class="sub" style="font-size:13.5px">Gerechnet mit Liftstart um ${ls.text} Uhr ${ls.sure ? 'laut Skigebiet' : '(übliche Zeit, nicht bestätigt)'}, Skibetrieb bis ${ls.to} Uhr, und ${SETUP} Minuten für Parken, Umziehen und Ticket. Den echten Stau zeigt dir die Route in Karten.${dp?.busy ? ` An diesem Tag ist eher viel los${dp.why ? ': ' + dp.why : ''}.` : ''}</p>
     <div class="btns"><a class="btn p" href="${mapUrl(a)}">Route zur Talstation</a></div></div>
-    <h3>Was du anziehst</h3><div class="card"><p><b class="hi">${esc(o.warmth)}</b></p><ul class="kit">${li('Oben', o.top.join(', '))}${li('Unten', o.legs.join(', '))}${li('Dazu', o.extra.join(', '))}${li('Brille', o.lens)}${li('Ski', o.ski)}${li('Rucksack', o.pack)}</ul>
+    <h3>Was du anziehst</h3><div class="card"><p><b class="hi">${esc(o.warmth)}</b></p>
+    <div class="outfit">${figure(o)}<ol class="layers">${layers(o).map(l => `<li><i style="background:${l.c}"></i>${esc(l.n)}</li>`).join('')}<li class="sub">von innen nach außen</li></ol></div><ul class="kit">${li('Oben', o.top.join(', '))}${li('Unten', o.legs.join(', '))}${li('Dazu', o.extra.join(', '))}${li('Brille', o.lens)}${li('Ski', o.ski)}${li('Rucksack', o.pack)}</ul>
     <p class="sub" style="font-size:13.5px">Grundlage: gefühlt ${Math.round(s.feels)} °C am Berg, Böen bis ${d.gust} km/h, ${String(d.sun).replace('.', ',')} Std. Sonne.${o.off ? ' Ob du abseits fahren kannst, entscheidet der Lagebericht, nicht die App.' : ''}</p></div>`;
 }
 // Nachtskifahren: Hinweis auf der Startseite und Karte beim Gebiet
 const clock = m => `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
 // Abfahrt zum Flutlicht: Feierabendverkehr eingerechnet, 25 Minuten fürs Umziehen
-const nightLeave = (n, dr) => { if (!dr) return null; const [hh, mm] = n.from.split(':').map(Number); return clock(hh * 60 + mm - dr.min * 1.3 - 10 - 25); };
+const nightLeave = (n, dr) => { if (!dr) return null; const [hh, mm] = (n.aim || n.from).split(':').map(Number); return clock(hh * 60 + mm - dr.min * 1.3 - 10 - 25); };
+const nightPrice = n => n.price ? (n.pass ? `${euro(n.price[0])}, mit Tagesskipass frei` : euro(n.price[0])) : 'Preis beim Skigebiet';
 function nightHint() {
-  return Object.keys(NIGHT).map(id => {
-    const n = nightOn(id, S.date), r = RESORTS.find(x => x.id === id), d = W.by[id]?.[S.date]; if (!n || !r || !d) return '';
-    const e = nightRate(d.eve), dr = DR?.[id], go = nightLeave(n, dr);
-    return `<button class="night" data-open="${id}" data-to="night"><small>Am Abend: Nachtskifahren</small><b>${esc(r.name)}, ${n.from} bis ${n.to} Uhr</b>
-      <span>${e ? `<b class="hi">${e.t}</b>${e.minus.length ? ` (${esc(e.minus.join(', '))})` : ''} · ` : ''}${Math.round(d.eve.temp)} °C${e?.minus.some(x => x.startsWith('Böen')) ? '' : `, Böen ${d.eve.gust} km/h`}${dr ? ` · ${hm(dr.min)} Fahrt` : ''}${go ? `, los um ${go} Uhr` : ''} · ${euro(n.price[0])}</span></button>`;
+  // Nur Gebiete in deiner Fahrzeit (bei unbekannter Fahrzeit alle), nächstes zuerst, höchstens zwei
+  return Object.keys(NIGHT).map(id => ({ id, n: nightOn(id, S.date), r: RESORTS.find(x => x.id === id), d: W.by[id]?.[S.date], dr: DR?.[id] }))
+    .filter(x => x.n && x.r && x.d && (!x.dr || x.dr.min <= S.max1)).sort((a, b) => (a.dr?.min ?? 999) - (b.dr?.min ?? 999)).slice(0, 2).map(({ id, n, r, d, dr }) => {
+    const e = nightRate(d.eve), go = nightLeave(n, dr);
+    return `<button class="night" data-open="${id}" data-to="night"><small>Am Abend: Nachtskifahren</small><b>${esc(r.name)}${n.where ? ` (${esc(n.where)})` : ''}, ${n.from} bis ${n.to} Uhr</b>
+      <span>${e ? `<b class="hi">${e.t}</b>${e.minus.length ? ` (${esc(e.minus.join(', '))})` : ''} · ` : ''}${Math.round(d.eve.temp)} °C${e?.minus.some(x => x.startsWith('Böen')) ? '' : `, Böen ${d.eve.gust} km/h`}${dr ? ` · ${hm(dr.min)} Fahrt` : ''}${go ? `, los um ${go} Uhr` : ''} · ${nightPrice(n)}</span></button>`;
   }).join('');
 }
 function nightCard(id, d, dr) {
-  const n = NIGHT[id]; if (!n) return '';
-  const on = nightOn(id, S.date), e = nightRate(d.eve), go = nightLeave(n, dr), wd = n.days.map(x => ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][x]).join(' und ');
-  return `<h3 id="night">Nachtskifahren</h3><div class="card"><p><b>${wd}, ${n.from} bis ${n.to} Uhr</b> auf der ${esc(n.run)}</p>
+  const all = NIGHT[id]; if (!all) return '';
+  // Heute gültige Zeit, sonst die der Saisonphase, sonst alle Orte (z. B. Fiss und Serfaus)
+  const on = nightOn(id, S.date), md = S.date.slice(5), phase = all.filter(x => x.start <= x.end ? md >= x.start && md <= x.end : md >= x.start || md <= x.end);
+  const show = on ? [on] : phase.length ? phase : all.filter((x, i) => all.findIndex(y => y.where === x.where) === i), n = show[0];
+  const e = nightRate(d.eve), go = on && nightLeave(on, dr);
+  return `<h3 id="night">Nachtskifahren</h3><div class="card">${show.map(x => `<p><b>${nightDays(x.days)}, ${x.from} bis ${x.to} Uhr</b> auf der ${esc(x.run)}</p>`).join('')}
+    ${!phase.length ? `<p class="sub" style="font-size:14px">Flutlicht-Saison: ${all.map(x => `${+x.start.slice(3)}.${+x.start.slice(0, 2)}. bis ${+x.end.slice(3)}.${+x.end.slice(0, 2)}.`).filter((x, i, a) => a.indexOf(x) === i).join(', ')}</p>` : ''}
     ${on && e ? `<p style="margin-top:8px">An diesem Abend: <b class="hi">${e.t}</b>. ${esc(cap([...e.minus, ...e.plus].join(', ') || 'ruhiges Wetter'))}, ${Math.round(d.eve.temp)} °C${[...e.minus, ...e.plus].some(x => x.startsWith('Böen')) ? '' : `, Böen bis ${d.eve.gust} km/h`}.${go ? ` Losfahren um ${go} Uhr, mit Feierabendverkehr gerechnet.` : ''}</p>` : `<p class="sub" style="font-size:14px">An diesem Tag gibt es kein Flutlicht.</p>`}
-    <ul class="kit"><li><span>Erwachsene</span><b>${euro(n.price[0])}</b></li><li><span>Jugend</span><b>${euro(n.price[1])}</b></li><li><span>Kind</span><b>${euro(n.price[2])}</b></li></ul>
+    ${n.price ? `<p class="sub" style="margin:8px 0 0">Abendkarte</p><ul class="kit"><li><span>Erwachsene</span><b>${euro(n.price[0])}</b></li><li><span>Jugend</span><b>${euro(n.price[1])}</b></li><li><span>Kind</span><b>${euro(n.price[2])}</b></li></ul>` : ''}
     <p class="sub" style="font-size:13.5px">${esc(n.note)} Ob das Flutlicht wirklich läuft, steht beim <a href="${esc(n.url)}" target="_blank" rel="noopener">Skigebiet</a>.</p></div>`;
 }
 // Preise der Tageskarte und welche Saisonkarten gelten
@@ -196,13 +204,14 @@ function tipsCard(r, d, s) {
     if ($('#tipbox') !== box) return;
     const st = statusOf(N, LI[r.id]), R = recommend(N, d, s.parts.sight, S.pref, st);
     if (!R) { box.innerHTML = '<p class="sub" style="font-size:14px">Für dieses Gebiet reichen die Kartendaten nicht für Empfehlungen.</p>'; return; }
+    const PK = parkTips(N, s.parts.sight, st), parkHtml = PK.length ? `<p style="margin:${S.pref === 'park' ? '0' : '14px'} 0 4px"><b>Snowparks und Funslopes</b></p><ul class="parks">${PK.slice(0, S.pref === 'park' ? 6 : 3).map(p => `<li><b>${esc(p.name)}</b>${/park|slope/i.test(p.name) ? '' : ` <i class="tag">${p.kind === 'park' ? 'Snowpark' : 'Funslope'}</i>`}<br><span class="sub">${p.z.toLocaleString('de-DE')} m${p.lifts.length ? ` · ${p.closed ? 'Lift heute zu: ' : 'mit '}${esc(p.lifts.slice(0, 2).join(' oder '))}` : ''}</span></li>`).join('')}</ul>${S.pref === 'park' && s.parts.sight < 45 ? '<p class="sub" style="font-size:13.5px">Bei schlechter Sicht stehen tiefe Parks vorn: Kicker brauchen Kontrast.</p>' : ''}` : (S.pref === 'park' ? '<p class="sub" style="font-size:14px">In den Kartendaten ist für dieses Gebiet kein Snowpark eingezeichnet.</p>' : '');
     const label = (p, i) => p.half === 'am' ? 'Vormittags' : p.half === 'pm' ? 'Nachmittags' : i ? 'Auch gut' : 'Am besten heute';
     const icon = { blau: 'blau', rot: 'rot', schwarz: 'schwarz', route: 'Skiroute' };
-    box.innerHTML = `${R.fog ? '<p class="sub" style="font-size:14px;margin-bottom:6px">Heute ist die Sicht schlecht, deshalb stehen tiefe Runden vorn.</p>' : ''}
+    box.innerHTML = `${S.pref === 'park' ? parkHtml : ''}${R.fog ? '<p class="sub" style="font-size:14px;margin-bottom:6px">Heute ist die Sicht schlecht, deshalb stehen tiefe Runden vorn.</p>' : ''}
       <ol class="way tips">${R.list.map((p, i) => `<li><span class="ic">${i + 1}</span><span><small class="when">${label(p, i)}</small><b>${esc(p.c.name)}</b>${p.c.diffs.map(x => ` <i class="tag t-${x}">${icon[x]}</i>`).join('')}
         <br><span class="sub" style="font-size:14px">${p.c.bot.toLocaleString('de-DE')} bis ${p.c.top.toLocaleString('de-DE')} m${p.c.names.length ? ' · ' + esc(p.c.names.slice(0, 3).join(', ')) : ''}</span>
         ${p.why.length ? `<br><span style="font-size:14px">${esc(cap(p.why.slice(0, 3).join(', ')))}.</span>` : ''}<br><small>Eine Runde dauert etwa ${p.c.lap} Minuten</small></span></li>`).join('')}</ol>
-      <p class="sub" style="font-size:13.5px">Eine Runde heißt: mit dem Lift hoch und auf einer der Pisten wieder zur Talstation des Lifts. ${R.any ? 'Was laut Skigebiet heute zu ist, ist rausgenommen.' : 'Ob alles offen ist, weiß die App für dieses Gebiet nicht.'} ${S.pref === 'park' ? 'Snowparks sind in den Kartendaten nicht eingezeichnet, deshalb gelten die Tipps für die Pisten. ' : ''}Hangrichtung und Höhe stammen aus OpenStreetMap.</p>`;
+      <p class="sub" style="font-size:13.5px">Eine Runde heißt: mit dem Lift hoch und auf einer der Pisten wieder zur Talstation des Lifts. ${R.any ? 'Was laut Skigebiet heute zu ist, ist rausgenommen.' : 'Ob alles offen ist, weiß die App für dieses Gebiet nicht.'} Hangrichtung, Höhe und Parks stammen aus OpenStreetMap.</p>${S.pref !== 'park' ? parkHtml : ''}`;
   });
   return `<h3 id="tips">Empfohlene Runden</h3><div class="card" id="tipbox"><p class="sub" style="font-size:14px">Pistenplan wird geladen …</p></div>`;
 }

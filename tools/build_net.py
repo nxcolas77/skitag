@@ -128,7 +128,7 @@ def reach(n, edges, starts, rev=False):
 
 # Runden je Lift: Pisten, die von der Bergstation (nur bergab/zu Fuß) wieder zur Talstation führen
 SMALL = {'magic_carpet', 'rope_tow'}
-def basins(n, e, F):
+def basins(n, e, F, P=()):
     fwd, rev = defaultdict(list), defaultdict(list)
     for a, b, t, k, f in e:
         if k in (0, 2): fwd[a].append(b); rev[b].append(a)
@@ -146,7 +146,36 @@ def basins(n, e, F):
         A, B = walk(top, fwd), walk(bot, rev)
         runs = [j for j, g in enumerate(F) if g[0] == 'p' and g[4][0] in A and g[4][-1] in B]
         if runs: out.append([i, runs])
+        for p in P:  # Snowpark liegt in der Runde dieses Lifts
+            if p[2] in A and p[2] in B: p[4].append(i)
     return out
+
+# Snowparks und Funslopes: Name, Art, nächster Netzknoten (höchstens 300 m), Höhe, Lifte
+FUN = re.compile(r'fun ?slope|slope|zwerg|tierpark|höhle|rennstrecke|welt|land|family|familie|kids|kinder|snowtrail|trail|cross|speed|bären|schneewelt|zoo spring', re.I)
+def parks(D, rid, n):
+    by = {}
+    for f in D['runs']:
+        pr = f['properties']
+        if 'snow_park' not in (pr.get('uses') or []) or rid not in {a['properties']['id'][:10] for a in pr.get('skiAreas') or []}: continue
+        g = f['geometry']; c = g['coordinates'][0] if g['type'] == 'Polygon' else g['coordinates'] if g['type'] == 'LineString' else None
+        if not c: continue
+        nm = (pr.get('name') or '').strip(); by.setdefault(nm, []).extend(c)
+    out = []
+    for nm, c in by.items():
+        if not nm and len(by) > 1: continue
+        lon, lat = sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)
+        d, v = min((dist([lon, lat], [q[1], q[0]]), i) for i, q in enumerate(n))
+        if d > 300: continue
+        out.append([nm or 'Snowpark', 'fun' if FUN.search(nm) else 'park', v, round(n[v][2] or 0), []])
+    return out
+
+# Park ohne Lift in seiner Runde: nächste Bergstation darüber (höchstens 1,5 km)
+def near_lift(n, F, P):
+    for p in P:
+        if p[4]: continue
+        c = [(dist([n[f[4][1]][1], n[f[4][1]][0]], [n[p[2]][1], n[p[2]][0]]), i) for i, f in enumerate(F) if f[0] == 'l' and (n[f[4][1]][2] or 0) >= p[3] - 20]
+        if c and min(c)[0] < 1500: p[4].append(min(c)[1])
+    return P
 
 def main(sub, resorts_js, out, report=None, huts=None):
     D = json.load(open(sub)); s = open(resorts_js).read(); RES = json.loads(s[s.index('['):s.rindex(']') + 1])
@@ -163,6 +192,7 @@ def main(sub, resorts_js, out, report=None, huts=None):
         lifts = [f for f in D['lifts'] if f['geometry']['type'] == 'LineString' and r['id'] in ids(f) and f['properties'].get('status', 'operating') == 'operating'
                  and f['properties'].get('liftType') not in ('zip_line', 'goods', 'station', 'canopy')]
         n, e, F = build(r, runs, lifts)
+        PK = parks(D, r['id'], n)
         # Talstationen = Knoten der Lifte mit den Namen aus resorts.js
         car = [F[i][4][0] for i in range(len(F)) if F[i][0] == 'l' and F[i][1] in {a['n'] for a in r['access']}]
         tops = [f[4][1] for f in F if f[0] == 'l']; bottoms = [f[4][0] for f in F if f[0] == 'l']
@@ -183,7 +213,7 @@ def main(sub, resorts_js, out, report=None, huts=None):
             # Am Berg statt im Dorf: in 800 m Umkreis liegt das Netz mindestens 40 m tiefer
             low = min((q[2] or z) for q in n if abs(q[0] - n[v][0]) < .0072 and abs(q[1] - n[v][1]) < .0105)
             if z - low >= 40: hut.append([nm, v]); seen.add(key(nm))
-        json.dump({'id': r['id'], 'n': n, 'e': e, 'f': F, 'car': car, 'h': sorted(hut), 'lt': [i for i, f in enumerate(F) if f[0] == 'l' and f[4][1] in home], 'b': basins(n, e, F), 'q': [round(ok_home, 2), round(ok_go, 2)]},
+        json.dump({'id': r['id'], 'n': n, 'e': e, 'f': F, 'car': car, 'h': sorted(hut), 'lt': [i for i, f in enumerate(F) if f[0] == 'l' and f[4][1] in home], 'b': basins(n, e, F, PK), 'pk': near_lift(n, F, PK), 'q': [round(ok_home, 2), round(ok_go, 2)]},
                   open(os.path.join(out, r['id'] + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
         lines.append(f"{r['name'][:30]:30} Lifte {len(tops):3} Pisten {sum(f[0]=='p' for f in F):4} Talst. {len(car)}/{len(r['access'])} "
                      f"zurück zum Auto {ok_home:4.0%} erreichbar {ok_go:4.0%} Hütten {len(hut):3} | {os.path.getsize(os.path.join(out, r['id'] + '.json'))//1024} kB | Lücken: {', '.join(bad[:8])}")
