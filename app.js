@@ -2,6 +2,8 @@ import { RESORTS } from './resorts.js';
 import { PREFS, verdict, h } from './score.js';
 import { dt, fmt, range, ahead, cap, dayScore, rankAll } from './core.js';
 import * as push from './push.js';
+import { LOGO } from './logo.js';
+import { departure, outfit, station, LIFT_START, SETUP } from './plan.js';
 import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -11,6 +13,9 @@ const S = {
   max1: store.get('max1', 150), maxN: store.get('maxN', 240),
 };
 let W, AV = {}, LI = {}, DR, driveErr = false;
+const COLORS = { c1: '#092F46', c2: '#D6F2FF', c3: '#FF3838' };
+function paint() { const c = { ...COLORS, ...store.get('colors', {}) }; for (const k in c) document.documentElement.style.setProperty('--' + k, c[k]); }
+paint();
 const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`;
 const cls = s => s >= 65 ? 'g' : s >= 45 ? 'm' : 'b';
 const dates = () => { const t = iso(new Date()); return Object.keys(W.by[RESORTS[0].id]).filter(d => d >= t); };
@@ -47,17 +52,17 @@ function home() {
     <button class="hero" data-open="${top.r.id}">
       <div class="top"><div><small>Deine beste Wahl</small><h2>${esc(top.r.name)}</h2><small>${top.drive ? hm(top.drive.min) + ' Fahrt · ' : ''}${esc(top.r.region)}</small></div>
       <div class="score num">${top.score}<small>von 100</small></div></div>
-      ${v.plus.length ? `<p class="why">${cap(v.plus.join(', '))}.</p>` : ''}${v.minus.length ? `<p class="but">Aber: ${v.minus.join(', ')}.</p>` : ''}
+      ${v.plus.length ? `<p class="why">${hi(cap(v.plus.join(', ')))}.</p>` : ''}${v.minus.length ? `<p class="but">Aber: ${v.minus.join(', ')}.</p>` : ''}
       ${S.pref === 'powder' && a ? `<p class="but">Lawinenstufe ${a.max}, Stand ${fmt(a.date, { day: 'numeric', month: 'numeric' })}</p>` : ''}
       <p class="but">${LI[top.r.id] ? 'Heute ' + liftText(LI[top.r.id]) : 'Offene Lifte unbekannt, bitte beim Skigebiet prüfen'}</p>
       <div class="hours" style="--n:${bars.length}" aria-label="Sonne im Tagesverlauf">${bars.map(b => `<div><i style="--p:${Math.round(b[1])}%"></i>${b[0]}</div>`).join('')}</div>
       <p class="note">${S.days === 1 ? 'Sonne je Stunde' : 'Sonne je Tag'} · ${trust(sel.at(-1))}</p>
-    </button>${watchBar(top)}${change(top)}
+    </button>${planCard(top)}${watchBar(top)}${change(top)}
     ${list.length ? `<h3>Alternativen</h3><div class="list">${list.map((x, i) => row(x, i + 2)).join('')}</div>` : ''}
     ${L.length > 6 ? `<button class="more" data-act="all">${S.all ? 'Weniger zeigen' : `Alle ${L.length} Gebiete zeigen`}</button>` : ''}`;
   }
   const scroll = $('.days')?.scrollLeft;
-  $('#home').innerHTML = `<header><h1>Skitag</h1><button class="start" data-act="settings">ab ${esc(S.start.name)}, max. ${hm(max)}</button></header>
+  $('#home').innerHTML = `<header><h1>${LOGO}</h1><button class="start" data-act="settings">ab ${esc(S.start.name)}, max. ${hm(max)}</button></header>
     <div class="seg" role="group" aria-label="Vorliebe">${Object.entries(PREFS).map(([k, p]) => `<button data-pref="${k}" aria-pressed="${k === S.pref}">${p.label}</button>`).join('')}</div>
     <div class="days" role="group" aria-label="Datum">${D.map(d => { const b = rank(d, 1)[0]; return `<button data-date="${d}" class="${sel.includes(d) ? 'in' : ''}" aria-pressed="${sel.includes(d)}" aria-label="${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, bestes Gebiet ${b?.score ?? 0} Punkte"><small>${fmt(d, { weekday: 'short' })}</small><b class="num">${dt(d).getDate()}</b><span class="best num ${cls(b?.score ?? 0)}">${b?.score ?? '–'}</span></button>`; }).join('')}</div>
     <div class="dur"><span>${S.days > 1 ? `${fmt(sel[0], { weekday: 'short', day: 'numeric', month: 'numeric' })} bis ${fmt(sel.at(-1), { weekday: 'short', day: 'numeric', month: 'numeric' })}` : fmt(S.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
@@ -65,6 +70,25 @@ function home() {
     ${driveErr ? '<p class="hint"><b>Fahrzeiten gerade nicht verfügbar.</b> Die Entfernung zählt deshalb im Moment nicht mit.</p>' : ''}
     ${W.stale ? '<p class="hint"><b>Keine Verbindung.</b> Du siehst die zuletzt geladenen Wetterdaten.</p>' : ''}${body}${foot()}`;
   if (scroll != null) $('.days').scrollLeft = scroll;
+}
+const hi = t => esc(t).replace(/(\d+(?:,\d)? (?:Std\. Sonne|cm Neuschnee))/g, '<b class="hi">$1</b>');
+const mapUrl = a => `https://maps.apple.com/?daddr=${a.lat},${a.lon}&dirflg=d`;
+// Plan für den Tag: wohin genau, wann los, was anziehen
+function planCard(top) {
+  const a = top.drive?.at || top.r.access[0], dp = top.drive && departure(top.drive.min, S.date), x = top.days[0];
+  const o = outfit(x.d, x.s, S.pref, latestDanger(AV, top.r.id)?.max);
+  return `<div class="plan"><div class="pl"><small>Ziel${station(a).place ? ': ' + esc(station(a).place) : ''}</small><b>Talstation ${esc(station(a).lift)}</b><a class="btn p sm" href="${mapUrl(a)}">Route</a></div>
+    ${dp ? `<div class="pl"><small>Losfahren</small><b><span class="hi">${dp.busy ? dp.high : dp.low} Uhr</span></b><span class="sub">${dp.busy ? `viel Verkehr${dp.why ? ' (' + dp.why + ')' : ''}, sonst ${dp.low}` : `wenig Verkehr, bei Stau ${dp.high}`}</span></div>` : ''}
+    <button class="pl" data-open="${top.r.id}" data-to="outfit"><small>Outfit</small><b>${esc(o.top.slice(1).join(' + '))}</b><span class="sub">${esc(o.lens.split(' (')[0])} · ${esc(o.ski.split(',')[0])}</span></button></div>`;
+}
+function outfitCard(r, d, s, dr) {
+  const o = outfit(d, s, S.pref, latestDanger(AV, r.id)?.max), a = dr?.at || r.access[0], dp = dr && departure(dr.min, S.date);
+  const li = (k, v) => `<li><span>${k}</span><b>${esc(v)}</b></li>`;
+  return `<h3 id="outfit">Dein Plan</h3><div class="card"><ul class="kit">${li('Ziel', station(a).text)}${dp ? li('Ankommen', dp.arrive + ' Uhr') + li('Losfahren', `${dp.low} Uhr, bei viel Verkehr ${dp.high} Uhr`) : ''}</ul>
+    <p class="sub" style="font-size:13.5px">Gerechnet mit Liftstart um ${Math.floor(LIFT_START / 60)}:${String(LIFT_START % 60).padStart(2, '0')} Uhr und ${SETUP} Minuten für Parken, Umziehen und Ticket. Den echten Stau zeigt dir die Route in Karten.${dp?.busy ? ` An diesem Tag ist eher viel los${dp.why ? ': ' + dp.why : ''}.` : ''}</p>
+    <div class="btns"><a class="btn p" href="${mapUrl(a)}">Route zur Talstation</a></div></div>
+    <h3>Was du anziehst</h3><div class="card"><p><b class="hi">${esc(o.warmth)}</b></p><ul class="kit">${li('Oben', o.top.join(', '))}${li('Unten', o.legs.join(', '))}${li('Dazu', o.extra.join(', '))}${li('Brille', o.lens)}${li('Ski', o.ski)}${li('Rucksack', o.pack)}</ul>
+    <p class="sub" style="font-size:13.5px">Grundlage: gefühlt ${Math.round(s.feels)} °C am Berg, Böen bis ${d.gust} km/h, ${String(d.sun).replace('.', ',')} Std. Sonne.${o.off ? ' Ob du abseits fahren kannst, entscheidet der Lagebericht, nicht die App.' : ''}</p></div>`;
 }
 const frac = v => v[1] ? `${v[0].toLocaleString('de-DE')} von ${v[1].toLocaleString('de-DE')}` : v[0].toLocaleString('de-DE');
 const liftText = l => !l ? '' : l.lifts ? `${frac(l.lifts)} ${l.note?.includes('zusammen') ? 'Anlagen' : l.lifts[1] ? 'Liften' : 'Lifte'} offen${l.note?.includes('ganze') ? ' (ganze Region)' : ''}` : `${frac(l.slopes)} Pisten offen`;
@@ -111,6 +135,7 @@ function detail(id) {
   <p class="sub">${fmt(S.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${PREFS[S.pref].label} · ${trust(S.date)}</p>
   <h3>Am Berg auf ${r.mt.z.toLocaleString('de-DE')} m</h3>
   <div class="facts">${fact('Sonne', h(d.sun) + ' Std.', 'zwischen 9 und 16 Uhr')}${fact('Neuschnee', Math.round(d.fresh) + ' cm', 'in 72 Std. bis 9 Uhr')}${fact('Temperatur', Math.round(d.temp) + ' °C', `gefühlt ${Math.round(s.feels)} °C, Tal ${Math.round(d.vTemp)} °C`)}${fact('Wind', d.gust + ' km/h', 'stärkste Böe')}${fact('Sicht', s.parts.sight >= 70 ? 'Gut' : s.parts.sight >= 45 ? 'Mittel' : 'Schlecht', 'aus Wolken und Schneefall')}${fact('Auslastung', s.crowd >= 75 ? 'Hoch' : s.crowd >= 45 ? 'Mittel' : 'Niedrig', 'Schätzung')}</div>
+  ${outfitCard(r, d, s, dr)}
   <h3>Lifte und Schnee, aktueller Stand</h3>${li ? `<div class="facts">${li.lifts ? fact(li.note?.includes('zusammen') ? 'Lifte und Pisten' : 'Lifte offen', frac(li.lifts)) : ''}${li.km ? fact('Pisten offen', frac(li.km) + ' km') : li.slopes ? fact('Pisten offen', frac(li.slopes)) : ''}${li.snow?.berg != null ? fact('Schneehöhe Berg', li.snow.berg + ' cm') : ''}${li.snow?.tal != null ? fact('Schneehöhe Tal', li.snow.tal + ' cm') : ''}</div><p class="sub" style="font-size:13.5px">Laut <a href="${esc(li.url)}" target="_blank" rel="noopener">Skigebiet</a>, abgerufen ${new Date(li.at).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr${li.note ? '. Gezählt: ' + esc(li.note) : ''}.</p>` : '<div class="card">Hier gibt es den Stand noch nicht automatisch. Bitte unten beim Skigebiet nachsehen.</div>'}
   <h3>Tagesverlauf</h3><div class="card scroll"><table><tr><th>Uhr</th><th>Grad</th><th>Sonne</th><th>Wolken</th><th>Schnee</th><th>Böen</th></tr>${d.hours.map(x => `<tr><td>${x[0]}</td><td>${x[1]}°</td><td>${x[3]} Min.</td><td>${x[5]} %</td><td>${x[4] ? x[4].toLocaleString('de-DE') + ' cm' : '–'}</td><td>${x[2]}</td></tr>`).join('')}</table></div>
   <h3>Lawinenlage</h3><div class="card">${l ? `<b>Stufe ${l.max} von 5</b> ${['', 'gering', 'mäßig', 'erheblich', 'groß', 'sehr groß'][l.max]}${l.high && l.low && l.high !== l.low ? `, oben ${l.high}, unten ${l.low}` : ''}<p class="sub">${a ? 'Bericht für diesen Tag.' : `Letzter Bericht vom ${fmt(l.date, { day: 'numeric', month: 'long' })}. Für deinen Tag gibt es noch keinen.`}${l.max >= 3 ? ' <span class="warn">Abseits der Pisten kritisch.</span>' : ''}</p>` : 'Gerade kein Bericht verfügbar.'}<p class="sub">Abseits der Piste entscheidet immer der volle Lagebericht: <a href="https://avalanche.report/">avalanche.report</a> oder <a href="https://lawinen.report/">lawinen.report</a>.</p></div>
@@ -119,13 +144,13 @@ function detail(id) {
   <ul class="runs">${r.runs.map(x => `<li><span><i class="dot d-${x.d}"></i>${esc(x.n)}</span><span>${x.km.toLocaleString('de-DE')} km, ${x.hm} Hm</span></li>`).join('')}</ul></div>
   <h3>Snowpark</h3><div class="card">${r.park ? `${r.parks.map(esc).join(', ') || 'Vorhanden'}<p class="sub">Ob der Park gerade offen ist, steht beim Skigebiet.</p>` : 'Kein größerer Park bekannt.'}</div>
   <h3>Nächste 7 Tage am Berg</h3><div class="card scroll"><table><tr><th>Tag</th><th>Grad</th><th>Sonne</th><th>Schnee</th><th>Böen</th><th>Punkte</th></tr>${D.slice(Math.max(0, Math.min(D.indexOf(S.date) - 1, D.length - 7))).slice(0, 7).map(x => { const y = W.by[id][x]; return `<tr class="${x === S.date ? 'on' : ''}"><td>${fmt(x, { weekday: 'short', day: 'numeric' })}</td><td>${Math.round(y.temp)}°</td><td>${h(y.sun)} h</td><td>${Math.round(y.snowDay)} cm</td><td>${y.gust}</td><td>${sc(r, y, x, S.pref).score}</td></tr>`; }).join('')}</table></div>
-  <h3>Anfahrt</h3><div class="card">${dr ? `<b>${hm(dr.min)}</b> ab ${esc(S.start.name)}, ohne Stau` : 'Fahrzeit gerade nicht verfügbar'}<p class="sub">Schnellste Talstation: ${esc(at.n)}, ${at.z.toLocaleString('de-DE')} m</p></div>
-  <div class="btns"><a class="btn p" href="https://maps.apple.com/?daddr=${at.lat},${at.lon}&dirflg=d">Route in Karten öffnen</a><a class="btn" href="${esc(r.web)}" target="_blank" rel="noopener">Lifte, Tickets, Pistenplan beim Skigebiet</a></div>${foot()}`;
+  <h3>Anfahrt</h3><div class="card">${dr ? `<b>${hm(dr.min)}</b> ab ${esc(S.start.name)}, ohne Stau` : 'Fahrzeit gerade nicht verfügbar'}<p class="sub">Schnellste Talstation: ${esc(station(at).text)}, ${at.z.toLocaleString('de-DE')} m</p></div>
+  <div class="btns"><a class="btn p" href="${mapUrl(at)}">Route in Karten öffnen</a><a class="btn" href="${esc(r.web)}" target="_blank" rel="noopener">Lifte, Tickets, Pistenplan beim Skigebiet</a></div>${foot()}`;
 }
 function route() {
   const D = dates(); if (!D.includes(S.date)) S.date = D[1] || D[0];
   const id = location.hash.slice(1), on = !!id; $('#detail').hidden = !on; $('#home').hidden = on;
-  if (on) { detail(id); scrollTo(0, 0); } else { home(); scrollTo(0, route.y || 0); }
+  if (on) { detail(id); scrollTo(0, 0); if (route.to) { document.getElementById(route.to)?.scrollIntoView(); route.to = null; } } else { home(); scrollTo(0, route.y || 0); }
 }
 
 function settings() {
@@ -133,13 +158,15 @@ function settings() {
   const el = $('#settings');
   el.innerHTML = `<h2>Anfahrt</h2><label for="q">Startort, aktuell ${esc(S.start.name)}</label><input id="q" type="search" placeholder="z. B. Murnau" autocomplete="off"><div id="found"></div>
   <label for="m1">Höchstens bei einem Tag</label><select id="m1">${opt(S.max1)}</select><label for="mN">Höchstens bei mehreren Tagen</label><select id="mN">${opt(S.maxN)}</select>
-  <div class="btns"><button class="btn p" data-act="close">Fertig</button></div>`;
+  <h2 style="margin-top:22px">Farben zum Ausprobieren</h2><div class="colors">${[['c1', 'Hauptfarbe'], ['c2', 'Zweitfarbe'], ['c3', 'Akzent']].map(([k, n]) => `<label>${n}<input type="color" data-color="${k}" value="${({ ...COLORS, ...store.get('colors', {}) })[k]}"></label>`).join('')}</div>
+  <div class="btns"><button class="btn" data-act="resetColors">Farben zurücksetzen</button><button class="btn p" data-act="close">Fertig</button></div>`;
+  el.querySelectorAll('[data-color]').forEach(i => { i.oninput = () => { store.set('colors', { ...store.get('colors', {}), [i.dataset.color]: i.value }); paint(); }; });
   let t, seq = 0;
   $('#q').oninput = e => { clearTimeout(t); const q = e.target.value.trim(), n = ++seq; if (q.length < 3) { $('#found').innerHTML = ''; return; }
     t = setTimeout(async () => { let H; try { const f = await searchPlace(q); H = f.length ? f.map((p, i) => `<button data-place="${i}">${esc(p.name)}<small>${esc(p.sub)}</small></button>`).join('') : '<p class="hint">Nichts gefunden. Versuch es mit dem Ortsnamen statt der Postleitzahl.</p>'; if (n === seq) S.found = f; } catch { H = '<p class="hint">Ortssuche gerade nicht erreichbar.</p>'; } if (n === seq) $('#found').innerHTML = H; }, 350); };
   $('#m1').onchange = e => { S.max1 = +e.target.value; store.set('max1', S.max1); };
   $('#mN').onchange = e => { S.maxN = +e.target.value; store.set('maxN', S.maxN); };
-  el.onclose = route; el.showModal();
+  el.onclose = route; if (!el.open) el.showModal();
 }
 async function drive() { try { DR = await loadDrive(S.start); driveErr = false; } catch { DR = null; driveErr = true; } }
 async function boot(force) {
@@ -152,7 +179,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const { pref, date, open, act, place } = b.dataset;
   if (pref) { S.pref = pref; store.set('pref', pref); home(); }
   else if (date) { S.date = date; home(); }
-  else if (open) { route.y = scrollY; location.hash = open; }
+  else if (open) { route.y = scrollY; route.to = b.dataset.to; location.hash = open; }
   else if (place) { S.start = S.found[+place]; store.set('start', S.start); $('#found').innerHTML = '<p class="hint">Fahrzeiten werden berechnet …</p>'; await drive(); $('#settings').close(); }
   else if (act === 'back') location.hash = '';
   else if (act === 'less') { S.days--; home(); } else if (act === 'plus') { S.days++; home(); }
@@ -161,6 +188,7 @@ document.addEventListener('click', async e => {
   else if (act === 'unwatch') { await push.clearWatch(); WATCH = null; watchDialog(SUB ? 'Morgen früh kommt noch eine letzte Mitteilung, dann ist Ruhe.' : ''); }
   else if (act === 'subscribe') { try { SUB = await push.subscribe(); watchDialog(); } catch (x) { watchDialog(x.message === 'denied' ? 'Mitteilungen sind nicht erlaubt. Das änderst du unter Einstellungen, Mitteilungen, Skitag.' : 'Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'); } }
   else if (act === 'copy') { const c = $('#code'); c.select(); try { await navigator.clipboard.writeText(c.value); b.textContent = 'Kopiert'; } catch { b.textContent = 'Bitte von Hand kopieren'; } }
+  else if (act === 'resetColors') { store.set('colors', {}); paint(); settings(); }
   else if (act === 'close') $('#settings').close(); else if (act === 'reload') { b.textContent = 'Lädt …'; boot(true); }
 });
 addEventListener('hashchange', route);

@@ -16,3 +16,9 @@ Fehlt noch: Liftstand für Hintertux allein (bisher nur ganze Gletscherwelt), Ö
 - GitHub-Secrets: `VAPID_PRIVATE` (gehört zu `KEY` in `push.js`), `PUSH_SUBS` (Codes aus der App, durch Leerzeichen getrennt).
 - Probe: Workflow "Morgenmitteilung" von Hand starten. `tools/test_send.py` prüft den Versand ohne echtes Gerät.
 - GitHub schaltet geplante Abläufe nach 60 Tagen ohne Projektänderung ab.
+
+## Design und Tagesplan
+- Farben: `--c1` Haupt, `--c2` Zweit, `--c3` Akzent in `style.css` und `COLORS` in `app.js`; in der App unter Anfahrt zum Ausprobieren änderbar (bleibt auf dem Gerät).
+- Schrift Anton (SIL Open Font License 1.1), gekürzt als `anton.ttf`; Logo und Icons erzeugt `tools/icon.py` (braucht fontTools). Entwürfe in `entwurf/`, werden nicht veröffentlicht.
+- `plan.js`: Talstation mit Ort (von Hand gepflegt), Losfahrzeit (Liftstart 8:30, 40 Min. Vorlauf, Verkehr als Faustregel für Wochenende und bayerische Ferien), Outfit aus gefühlter Temperatur, Wind, Sonne und Schnee.
+
