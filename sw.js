@@ -27,3 +27,8 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(c => c[0] ? c[0].focus() : self.clients.openWindow(self.registration.scope)));
 });
+// Eigene Dateien immer beim Server auf Neuerungen prüfen, sonst bleibt nach einem Update bis zu 10 Minuten Altes liegen
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).catch(() => fetch(e.request)));
+});
