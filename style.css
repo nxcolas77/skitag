@@ -85,3 +85,6 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:v
 .colors{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}.colors label{display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--mut);margin:0}.colors input{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--card)}
 .snowcast{margin-top:10px;font-size:17px;color:var(--heroMut)}.snowcast .hi{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:21px;letter-spacing:.01em}
 .cast .hi{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;letter-spacing:.01em}.row small .hi{font-weight:700}
+
+.pl.wide{grid-column:1/-1}
+.passes p{font-size:14.5px;margin:10px 0}.passes .sub{font-size:13px}

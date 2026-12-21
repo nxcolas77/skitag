@@ -4,13 +4,14 @@ import { dt, fmt, range, ahead, cap, dayScore, rankAll } from './core.js';
 import * as push from './push.js';
 import { LOGO } from './logo.js';
 import { departure, outfit, station, snowCast, LIFT_START, SETUP } from './plan.js';
+import { TICKETS, PASSES, CHECKED, SEASON, euro, ticketShort } from './tickets.js';
 import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const S = {
   pref: store.get('pref', 'piste'), days: 1, date: null, all: false,
   start: store.get('start', { name: 'München', lat: 48.14, lon: 11.58 }),
-  max1: store.get('max1', 150), maxN: store.get('maxN', 240),
+  max1: store.get('max1', 150), maxN: store.get('maxN', 240), own: store.get('own', ''),
 };
 let W, AV = {}, LI = {}, DR, driveErr = false;
 const COLORS = { c1: '#092F46', c2: '#D6F2FF', c3: '#FF3838' };
@@ -77,10 +78,10 @@ const mapUrl = a => `https://maps.apple.com/?daddr=${a.lat},${a.lon}&dirflg=d`;
 // Plan für den Tag: wohin genau, wann los, was anziehen
 function planCard(top) {
   const a = top.drive?.at || top.r.access[0], dp = top.drive && departure(top.drive.min, S.date), x = top.days[0];
-  const o = outfit(x.d, x.s, S.pref, latestDanger(AV, top.r.id)?.max);
+  const o = outfit(x.d, x.s, S.pref, latestDanger(AV, top.r.id)?.max), tk = ticketShort(top.r.id, S.own);
   return `<div class="plan"><div class="pl"><small>Ziel${station(a).place ? ': ' + esc(station(a).place) : ''}</small><b>Talstation ${esc(station(a).lift)}</b><a class="btn p sm" href="${mapUrl(a)}">Route</a></div>
     ${dp ? `<div class="pl"><small>Losfahren</small><b><span class="hi">${dp.busy ? dp.high : dp.low} Uhr</span></b><span class="sub">${dp.busy ? `viel Verkehr${dp.why ? ' (' + dp.why + ')' : ''}, sonst ${dp.low}` : `wenig Verkehr, bei Stau ${dp.high}`}</span></div>` : ''}
-    <button class="pl" data-open="${top.r.id}" data-to="outfit"><small>Outfit</small><b>${esc(o.top.slice(1).join(' + '))}</b><span class="sub">${esc(o.lens.split(' (')[0])} · ${esc(o.ski.split(',')[0])}</span></button></div>`;
+    <button class="pl" data-open="${top.r.id}" data-to="outfit"><small>Outfit</small><b>${esc(o.top.slice(1).join(' + '))}</b><span class="sub">${esc(o.lens.split(' (')[0])} · ${esc(o.ski.split(',')[0])}</span></button>${tk ? `<button class="pl${dp ? ' wide' : ''}" data-open="${top.r.id}" data-to="tickets"><small>Ticket</small><b>${tk.main}</b><span class="sub">${esc(tk.sub)}</span></button>` : ''}</div>`;
 }
 function outfitCard(r, d, s, dr) {
   const o = outfit(d, s, S.pref, latestDanger(AV, r.id)?.max), a = dr?.at || r.access[0], dp = dr && departure(dr.min, S.date);
@@ -90,6 +91,17 @@ function outfitCard(r, d, s, dr) {
     <div class="btns"><a class="btn p" href="${mapUrl(a)}">Route zur Talstation</a></div></div>
     <h3>Was du anziehst</h3><div class="card"><p><b class="hi">${esc(o.warmth)}</b></p><ul class="kit">${li('Oben', o.top.join(', '))}${li('Unten', o.legs.join(', '))}${li('Dazu', o.extra.join(', '))}${li('Brille', o.lens)}${li('Ski', o.ski)}${li('Rucksack', o.pack)}</ul>
     <p class="sub" style="font-size:13.5px">Grundlage: gefühlt ${Math.round(s.feels)} °C am Berg, Böen bis ${d.gust} km/h, ${String(d.sun).replace('.', ',')} Std. Sonne.${o.off ? ' Ob du abseits fahren kannst, entscheidet der Lagebericht, nicht die App.' : ''}</p></div>`;
+}
+// Preise der Tageskarte und welche Saisonkarten gelten
+function ticketCard(id) {
+  const t = TICKETS[id]; if (!t) return '';
+  const own = S.own && t.pass.includes(S.own), ab = t.ab ? 'ab ' : '';
+  const li = (k, v) => `<li><span>${k}</span><b>${ab}${euro(v)}</b></li>`;
+  return `<h3 id="tickets">Tickets</h3><div class="card">${own ? `<p><b class="hi">Mit deiner ${esc(PASSES[S.own].name)} inklusive</b>${S.own === 'frei' && id === '0eb3f50550' ? ' (3 Tage pro Winter)' : ''}</p>` : ''}
+    <p class="sub" style="margin:0">Tageskarte an der Kasse, Hauptsaison</p><ul class="kit">${li('Erwachsene', t.p[0])}${li('Jugend', t.p[1])}${li('Kind', t.p[2])}</ul>
+    ${t.note ? `<p class="sub" style="font-size:13.5px">${esc(t.note)}.</p>` : ''}
+    <p class="sub" style="font-size:13.5px">${t.pass.length ? 'Gilt auch mit: ' + t.pass.map(k => esc(PASSES[k].name)).join(', ') + '.' : 'Keine der Tiroler Saisonkarten gilt hier.'} Wer als Jugend oder Kind zählt, legt jedes Gebiet nach Jahrgang fest.</p>
+    <p class="sub" style="font-size:13px">Stand ${fmt(CHECKED, { day: 'numeric', month: 'numeric', year: 'numeric' })}, Winter ${SEASON}. <a href="${esc(t.url)}" target="_blank" rel="noopener">Alle Preise beim Skigebiet</a></p></div>`;
 }
 const frac = v => v[1] ? `${v[0].toLocaleString('de-DE')} von ${v[1].toLocaleString('de-DE')}` : v[0].toLocaleString('de-DE');
 const liftText = l => !l ? '' : l.lifts ? `${frac(l.lifts)} ${l.note?.includes('zusammen') ? 'Anlagen' : l.lifts[1] ? 'Liften' : 'Lifte'} offen${l.note?.includes('ganze') ? ' (ganze Region)' : ''}` : `${frac(l.slopes)} Pisten offen`;
@@ -124,7 +136,7 @@ function row(x, i) {
 }
 const foot = () => `<div class="foot"><p>Stand Wetter: ${new Date(W.at).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr. <button data-act="reload" style="text-decoration:underline;min-height:32px">Neu laden</button></p>
 <p>Offene Lifte zählen für die nächsten 3 Tage mit, soweit bekannt. Auslastung ist geschätzt, Fahrzeiten gelten ohne Stau.</p>
-<p>Wetter: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Pisten und Route: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://openskimap.org">OpenSkiMap</a>, OSRM. Lawinen: <a href="https://avalanche.report">avalanche.report</a>, EAWS.</p></div>`;
+<p>Wetter: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Pisten und Route: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://openskimap.org">OpenSkiMap</a>, OSRM. Lawinen: <a href="https://avalanche.report">avalanche.report</a>, EAWS. Ticketpreise: Seiten der Skigebiete, Stand ${fmt(CHECKED, { day: 'numeric', month: 'numeric', year: 'numeric' })}.</p></div>`;
 
 function detail(id) {
   const r = RESORTS.find(x => x.id === id), d = W.by[id][S.date]; if (!r || !d) { location.hash = ''; return; }
@@ -146,6 +158,7 @@ function detail(id) {
   <ul class="runs">${r.runs.map(x => `<li><span><i class="dot d-${x.d}"></i>${esc(x.n)}</span><span>${x.km.toLocaleString('de-DE')} km, ${x.hm} Hm</span></li>`).join('')}</ul></div>
   <h3>Snowpark</h3><div class="card">${r.park ? `${r.parks.map(esc).join(', ') || 'Vorhanden'}<p class="sub">Ob der Park gerade offen ist, steht beim Skigebiet.</p>` : 'Kein größerer Park bekannt.'}</div>
   <h3>Nächste 7 Tage am Berg</h3><div class="card scroll"><table><tr><th>Tag</th><th>Grad</th><th>Sonne</th><th>Schnee</th><th>Böen</th><th>Punkte</th></tr>${D.slice(Math.max(0, Math.min(D.indexOf(S.date) - 1, D.length - 7))).slice(0, 7).map(x => { const y = W.by[id][x]; return `<tr class="${x === S.date ? 'on' : ''}"><td>${fmt(x, { weekday: 'short', day: 'numeric' })}</td><td>${Math.round(y.temp)}°</td><td>${h(y.sun)} h</td><td>${Math.round(y.snowDay)} cm</td><td>${y.gust}</td><td>${sc(r, y, x, S.pref).score}</td></tr>`; }).join('')}</table></div>
+  ${ticketCard(r.id)}
   <h3>Anfahrt</h3><div class="card">${dr ? `<b>${hm(dr.min)}</b> ab ${esc(S.start.name)}, ohne Stau` : 'Fahrzeit gerade nicht verfügbar'}<p class="sub">Schnellste Talstation: ${esc(station(at).text)}, ${at.z.toLocaleString('de-DE')} m</p></div>
   <div class="btns"><a class="btn p" href="${mapUrl(at)}">Route in Karten öffnen</a><a class="btn" href="${esc(r.web)}" target="_blank" rel="noopener">Lifte, Tickets, Pistenplan beim Skigebiet</a></div>${foot()}`;
 }
@@ -160,6 +173,8 @@ function settings() {
   const el = $('#settings');
   el.innerHTML = `<h2>Anfahrt</h2><label for="q">Startort, aktuell ${esc(S.start.name)}</label><input id="q" type="search" placeholder="z. B. Murnau" autocomplete="off"><div id="found"></div>
   <label for="m1">Höchstens bei einem Tag</label><select id="m1">${opt(S.max1)}</select><label for="mN">Höchstens bei mehreren Tagen</label><select id="mN">${opt(S.maxN)}</select>
+  <h2 style="margin-top:22px">Deine Saisonkarte</h2><label for="own">Dann zeigt die App, wo du ohne Tageskarte fährst</label><select id="own"><option value="">Keine</option>${Object.entries(PASSES).filter(([k]) => k !== 'ziller').map(([k, p]) => `<option value="${k}" ${k === S.own ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+  <div class="passes">${Object.values(PASSES).map(p => `<p><b>${esc(p.name)}</b>${p.price ? ` · ${euro(p.price[0])}, Jugend ${euro(p.price[1])}, Kind ${euro(p.price[2])}` : ''}<br><span class="sub">${esc(p.info)} <a href="${esc(p.url)}" target="_blank" rel="noopener">Mehr</a></span></p>`).join('')}</div>
   <h2 style="margin-top:22px">Farben zum Ausprobieren</h2><div class="colors">${[['c1', 'Hauptfarbe'], ['c2', 'Zweitfarbe'], ['c3', 'Akzent']].map(([k, n]) => `<label>${n}<input type="color" data-color="${k}" value="${({ ...COLORS, ...store.get('colors', {}) })[k]}"></label>`).join('')}</div>
   <div class="btns"><button class="btn" data-act="resetColors">Farben zurücksetzen</button><button class="btn p" data-act="close">Fertig</button></div>`;
   el.querySelectorAll('[data-color]').forEach(i => { i.oninput = () => { store.set('colors', { ...store.get('colors', {}), [i.dataset.color]: i.value }); paint(); }; });
@@ -167,6 +182,7 @@ function settings() {
   $('#q').oninput = e => { clearTimeout(t); const q = e.target.value.trim(), n = ++seq; if (q.length < 3) { $('#found').innerHTML = ''; return; }
     t = setTimeout(async () => { let H; try { const f = await searchPlace(q); H = f.length ? f.map((p, i) => `<button data-place="${i}">${esc(p.name)}<small>${esc(p.sub)}</small></button>`).join('') : '<p class="hint">Nichts gefunden. Versuch es mit dem Ortsnamen statt der Postleitzahl.</p>'; if (n === seq) S.found = f; } catch { H = '<p class="hint">Ortssuche gerade nicht erreichbar.</p>'; } if (n === seq) $('#found').innerHTML = H; }, 350); };
   $('#m1').onchange = e => { S.max1 = +e.target.value; store.set('max1', S.max1); };
+  $('#own').onchange = e => { S.own = e.target.value; store.set('own', S.own); };
   $('#mN').onchange = e => { S.maxN = +e.target.value; store.set('maxN', S.maxN); };
   el.onclose = route; if (!el.open) el.showModal();
 }

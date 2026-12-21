@@ -22,3 +22,7 @@ Fehlt noch: Liftstand für Hintertux allein (bisher nur ganze Gletscherwelt), Ö
 - Schrift Anton (SIL Open Font License 1.1), gekürzt als `anton.ttf`; Logo und Icons erzeugt `tools/icon.py` (braucht fontTools). Entwürfe in `entwurf/`, werden nicht veröffentlicht.
 - `plan.js`: Talstation mit Ort (von Hand gepflegt), Losfahrzeit (Liftstart 8:30, 40 Min. Vorlauf, Verkehr als Faustregel für Wochenende und bayerische Ferien), Outfit aus gefühlter Temperatur, Wind, Sonne und Schnee.
 
+
+## Ticketpreise
+
+`tickets.js` enthält die Tageskarte (Kasse, Hauptsaison) für Erwachsene, Jugend und Kind je Gebiet, dazu welche Saisonkarten gelten (Snow Card Tirol, Freizeitticket Tirol, Zillertaler Superskipass). Die Preise sind einmal pro Saison von den offiziellen Seiten der Skigebiete übernommen, mit Link und Datum (`CHECKED`). In den Einstellungen lässt sich die eigene Saisonkarte wählen, dann steht im Tagesplan „Inklusive“.
