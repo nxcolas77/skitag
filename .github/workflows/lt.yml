@@ -8,12 +8,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: |
-          cd tools && python3 -c "
-          import lifts,re
-          for u in sorted(lifts.RENDER):
-              s=lifts.render(u); i=s.find('icon-ski-open'); i = i if i>=0 else s.find('icon-ski-close'); print('==',u,len(s)); print(s[i-1500:i+2500])
-          "
+      - run: node tools/test_sw.mjs
       - run: |
           python3 tools/lifts.py /tmp/l.json | grep -E "ERR|von"
           python3 -c "import json;d=json.load(open('/tmp/l.json'));[print(k,len(d[k].get('ll',[])),d[k].get('ll',[])[:12]) for k in ('1eeb56a801','37ee9c6ba5')]"

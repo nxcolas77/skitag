@@ -69,7 +69,7 @@ def kitz(s, t):
     # Je Zeile: Status-Symbol, danach der Liftname als erster Linktext
     items = []
     for m in re.finditer(r'icon(Open|Closed) icon-ski-(?:open|close)', s):
-        n = re.search(r'<a[^>]*>\s*([^<]{2,60}?)\s*<', s[m.end():m.end() + 2500])
+        n = re.search(r'<a [^>]*>(?:<i[^>]*></i>)?(?:<div[^>]*>)?<span[^>]*>([^<]{2,60})</span>', s[m.end():m.end() + 2500])
         if n: items.append([html.unescape(n[1]).strip(), int(m[1] == 'Open')])
     return ll(dict(lifts=[o, o + c]), items if len(items) >= (o + c) * .8 else [])
 # Die Websites von Hintertux und Ehrwald sperren Server-Abrufe: das wird respektiert. Stattdessen die offiziellen
