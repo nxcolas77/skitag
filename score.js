@@ -1,6 +1,7 @@
 // Bewertungslogik: reine Funktionen, keine Netzwerkzugriffe.
+import { snowCast } from './snow.js';
 export const PREFS = {
-  piste:  { label: 'Piste',      w: { sun: 26, sight: 22, crowd: 16, terrain: 14, wind: 11, temp: 11 } },
+  piste:  { label: 'Piste',      w: { sun: 22, sight: 21, crowd: 15, snowq: 14, terrain: 11, wind: 10, temp: 7 } },
   powder: { label: 'Tiefschnee', w: { snow: 46, sight: 22, wind: 12, cold: 8, temp: 6, crowd: 6 } },
   park:   { label: 'Snowpark',   w: { park: 34, sun: 20, sight: 18, wind: 16, temp: 8, crowd: 4 } },
 };
@@ -51,6 +52,7 @@ export function parts(r, d, crowd) {
     crowd: 100 - crowd,
     terrain: .6 * lerp(km, [[10, 5], [40, 35], [100, 70], [200, 100]]) + .4 * lerp(longest, [[1, 10], [2.5, 60], [4.5, 100]]),
     park: [0, 45, 100][r.park],
+    snowq: snowCast(d, 'piste').main.q, // Pistenqualität: eisig 15 bis frisch präpariert 100
   };
 }
 
@@ -83,6 +85,7 @@ export function verdict(pref, days) {
   if (fresh >= 10) plus.push(`${Math.round(fresh)} cm Neuschnee`); else if (pref === 'powder') minus.push('wenig Neuschnee');
   if (gust <= 35) plus.push('wenig Wind'); else if (gust >= 55) minus.push(`Böen bis ${Math.round(gust)} km/h`);
   if (feels <= -16) minus.push(`gefühlt ${Math.round(feels)} °C`);
+  if (pref === 'piste') { const q = Math.min(...days.map(x => x.s.parts.snowq)); if (q <= 20) minus.push('eisige Piste'); else if (q <= 50) minus.push('Piste mal hart, mal sulzig'); else if (q >= 100) plus.push('frisch präparierter Neuschnee'); }
   if (crowd <= 35) plus.push('wohl wenig los'); else if (crowd >= 75) minus.push('wohl sehr voll');
   return { plus, minus };
 }

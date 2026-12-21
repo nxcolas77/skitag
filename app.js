@@ -129,7 +129,7 @@ const foot = () => `<div class="foot"><p>Stand Wetter: ${new Date(W.at).toLocale
 function detail(id) {
   const r = RESORTS.find(x => x.id === id), d = W.by[id][S.date]; if (!r || !d) { location.hash = ''; return; }
   const dr = DR?.[id], a = dangerFor(AV, id, S.date), l = a || latestDanger(AV, id), s = sc(r, d, S.date, S.pref), li = LI[id], at = dr?.at || r.access[0];
-  const km = r.km.blau + r.km.rot + r.km.schwarz, N = { sun: 'Sonne', sight: 'Sicht', wind: 'Wind', temp: 'Temperatur', cold: 'Schnee bleibt kalt', snow: 'Neuschnee', crowd: 'Wenig los', terrain: 'Pisten', park: 'Park' };
+  const km = r.km.blau + r.km.rot + r.km.schwarz, N = { sun: 'Sonne', sight: 'Sicht', wind: 'Wind', temp: 'Temperatur', cold: 'Schnee bleibt kalt', snow: 'Neuschnee', crowd: 'Wenig los', terrain: 'Pisten', park: 'Park', snowq: 'Pistenschnee' };
   const fact = (k, v, x = '') => `<div><small>${k}</small><b class="num">${v}</b><small>${x}</small></div>`;
   const D = dates(), el = $('#detail');
   el.innerHTML = `<button class="back" data-act="back">‹ Zurück</button><h1>${esc(r.name)}</h1>
