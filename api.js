@@ -1,5 +1,5 @@
 import { RESORTS } from './resorts.js';
-const get = async u => { const r = await fetch(u); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); return r.json(); };
+export const get = async u => { const r = await fetch(u); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); return r.json(); };
 export const store = {
   get(k, f = null) { try { return JSON.parse(localStorage.getItem('skitag:' + k)) ?? f; } catch { return f; } },
   set(k, v) { try { localStorage.setItem('skitag:' + k, JSON.stringify(v)); } catch { /* Speicher voll: egal */ } },

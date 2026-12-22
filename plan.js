@@ -25,18 +25,21 @@ export function departure(drive, date, start = at(8, 30)) {
 }
 
 // Outfit aus gefühlter Temperatur am Berg, Wind, Sonne, Sicht und Schnee
+// Kleidung nach Bedingungen, allgemein formuliert (keine Marken). F: gefühlte Temperatur am Berg
 export function outfit(d, s, pref, danger) {
   const F = s.feels, wet = d.snowSki >= 1 || d.rainSki >= .5, windy = d.gust >= 45, sunny = d.sun >= 4 && d.low < 45;
-  const top = ['Skiunterwäsche'];
+  const top = ['Funktionsunterwäsche'];
   let warmth;
-  if (F < -12) { top.push('Day One Quarter-Zip', 'Helium Daunenjacke', 'Arc\'teryx Beta'); warmth = 'Sehr kalt: alle Schichten.'; }
-  else if (F < -5) { top.push('Helium Daunenjacke', 'Arc\'teryx Beta'); warmth = 'Kalt: Daune unter die Beta.'; }
-  else if (F < 2) { top.push('Helium Daunenjacke'); if (wet || windy) top.push('Arc\'teryx Beta'); warmth = wet || windy ? 'Frisch und ' + (wet ? 'Schnee' : 'Wind') + ': Beta über die Daune.' : 'Frisch: Daune reicht, die Beta bleibt im Auto.'; }
-  else if (F < 7 || wet) { top.push('Arc\'teryx Beta'); warmth = 'Mild: Beta direkt über die Unterwäsche, dann schwitzt du nicht.'; }
-  else { top.push('Day One Quarter-Zip'); warmth = 'Warm: Quarter-Zip reicht, Beta in den Rucksack.'; }
-  const extra = ['Hestra Handschuhe', 'Giro Helm'];
-  if (F < -5 || windy) extra.push('Buff über die Nase'); else extra.push('Buff');
-  if (F < -12) extra.push('Handwärmer für die Fingerhandschuhe');
+  if (F < -12) { top.push('Fleece', 'Daunenjacke', 'Hardshell'); warmth = 'Sehr kalt: alle Schichten.'; }
+  else if (F < -5) { top.push('Daunen- oder Isojacke', 'Hardshell'); warmth = 'Kalt: warme Jacke unter die Hardshell.'; }
+  else if (F < 2) { top.push(wet || windy ? 'Fleece' : 'Isolierte Skijacke'); if (wet || windy) top.push('Hardshell'); warmth = wet || windy ? 'Frisch und ' + (wet ? 'Schnee' : 'Wind') + ': Fleece unter die Hardshell.' : 'Frisch: eine warme Skijacke reicht.'; }
+  else if (F < 7 || wet) { top.push('Hardshell oder dünne Skijacke'); warmth = 'Mild: nur eine dünne Schicht unter der Jacke, sonst schwitzt du.'; }
+  else { top.push('Dünnes Fleece oder Softshell'); warmth = 'Warm: Softshell reicht, die Jacke kommt in den Rucksack.'; }
+  const legs = [F < -5 ? 'Lange Funktionsunterhose' : 'Dünne Unterhose', F < -5 ? 'Gefütterte Skihose' : F < 7 || wet ? 'Skihose' : 'Dünne Shell-Skihose'];
+  const extra = [F < -10 ? 'Fäustlinge' : F > 6 ? 'Dünne Handschuhe' : 'Skihandschuhe', 'Helm'];
+  if (F < -5 || windy) extra.push('Buff oder Maske über die Nase'); else extra.push('Buff');
+  if (F < -12) extra.push('Handwärmer');
+  if (sunny) extra.push('Sonnencreme und Lippenschutz');
   const lens = sunny ? 'Sonnenscheibe (dunkel)' : 'Schlechtwetterscheibe (hell, mehr Kontrast)';
   let ski;
   if (pref === 'park') ski = 'Twin-Tip, weich';
@@ -45,8 +48,8 @@ export function outfit(d, s, pref, danger) {
   else if (d.warm48 > 1 && d.fresh < 5) ski = 'Carving-Ski mit scharfen Kanten, eher eisig';
   else ski = 'Carving-Ski';
   const off = pref === 'powder';
-  const pack = off ? `Ortovox Avabag mit LVS, Schaufel und Sonde${danger ? ` · Lawinenstufe ${danger}` : ''}` : !top.includes('Arc\'teryx Beta') && F >= 7 ? 'Ortovox Free Rider 28, Beta für den Nachmittag rein' : 'Keiner nötig';
-  return { top, legs: ['Skiunterwäsche', 'Harlaut Hose'], extra, lens, ski, pack, warmth, off };
+  const pack = off ? `Lawinenrucksack mit LVS-Gerät, Schaufel und Sonde${danger ? ` · Lawinenstufe ${danger}` : ''}` : F >= 7 ? 'Kleiner Rucksack für die Jacke am Nachmittag' : 'Keiner nötig';
+  return { top, legs, extra, lens, ski, pack, warmth, off, short: top[top.length - 1] };
 }
 
 // Ort der Talstation (von Hand gepflegt) und aufgeräumter Name; unsichere Orte bleiben leer

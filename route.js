@@ -27,6 +27,22 @@ export function places(N) {
   return out.sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
+// Alle Orte fürs Navi: Hütten, Berg- und Talstationen, Pisten. targets: Knoten, an denen man angekommen ist; v: Startknoten
+export function allPlaces(N) {
+  const hut = N.h.map(([name, v]) => ({ name, v, targets: [v], kind: 'Hütten' }));
+  const top = [], bot = [], seen = new Set();
+  N.f.forEach(f => { if (f[0] !== 'l' || !f[1] || seen.has(f[1])) return; seen.add(f[1]);
+    top.push({ name: `${f[1]}, Bergstation`, v: f[4][1], targets: [f[4][1]], kind: 'Bergstationen' });
+    bot.push({ name: `${f[1]}, Talstation`, v: f[4][0], targets: [f[4][0]], kind: 'Talstationen' }); });
+  // Pisten: alle Stücke mit gleicher Nummer oder gleichem Namen zusammen; Start am höchsten Punkt, Ziel ist jeder Punkt der Piste
+  const runs = new Map();
+  N.f.forEach(f => { if (f[0] !== 'p' || !(f[1] || f[2])) return; const key = f[2] ? `Nr. ${f[2]}${f[1] ? ' „' + f[1] + '“' : ''}` : `„${f[1]}“`;
+    const r = runs.get(key) || { name: key, nodes: [], diff: f[3] }; r.nodes.push(...f[4]); runs.set(key, r); });
+  const run = [...runs.values()].filter(r => r.nodes.length > 2).map(r => ({ name: r.name, v: r.nodes.reduce((a, b) => (N.n[b][2] || 0) > (N.n[a][2] || 0) ? b : a), targets: [...new Set(r.nodes)], kind: 'Pisten', diff: r.diff }));
+  const by = (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true });
+  return [...hut.sort(by), ...top.sort(by), ...bot.sort(by), ...run.sort(by)];
+}
+
 // Talstationen mit dem Auto: Name -> Knoten
 export const carNodes = N => N.car.map(v => ({ v, name: N.f.find(f => f[0] === 'l' && f[4][0] === v)?.[1] || 'Talstation' }));
 

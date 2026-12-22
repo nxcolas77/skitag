@@ -15,5 +15,5 @@ jobs:
       - run: /tmp/v/bin/python tools/send.py
         env:
           VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
-          PUSH_SUBS: ${{ secrets.PUSH_SUBS }}
+          PUSH_SUBS: ${{ secrets.PUSH_SUBS }} ${{ secrets.PUSH_SUBS_FRIENDS }}  # eigene Codes und die von Freunden, getrennt gespeichert
           TEST: ${{ inputs.test && '1' || '0' }}
