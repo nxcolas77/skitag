@@ -36,7 +36,7 @@ export function allPlaces(N) {
     bot.push({ name: `${f[1]}, Talstation`, v: f[4][0], targets: [f[4][0]], kind: 'Talstationen' }); });
   // Pisten: alle Stücke mit gleicher Nummer oder gleichem Namen zusammen; Start am höchsten Punkt, Ziel ist jeder Punkt der Piste
   const runs = new Map();
-  N.f.forEach(f => { if (f[0] !== 'p' || !(f[1] || f[2])) return; const key = f[2] ? `Nr. ${f[2]}${f[1] ? ' „' + f[1] + '“' : ''}` : `„${f[1]}“`;
+  N.f.forEach(f => { if (f[0] !== 'p' || !(f[1] || f[2])) return; const no = runNo(f[2]), key = no ? `Nr. ${no}${f[1] ? ' „' + f[1] + '“' : ''}` : `„${f[1] || f[2]}“`;
     const r = runs.get(key) || { name: key, nodes: [], diff: f[3] }; r.nodes.push(...f[4]); runs.set(key, r); });
   const run = [...runs.values()].filter(r => r.nodes.length > 2).map(r => ({ name: r.name, v: r.nodes.reduce((a, b) => (N.n[b][2] || 0) > (N.n[a][2] || 0) ? b : a), targets: [...new Set(r.nodes)], kind: 'Pisten', diff: r.diff }));
   const by = (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true });
@@ -87,6 +87,8 @@ export function route(N, from, targets, closed = new Set()) {
   return { end, sec: path.reduce((s, ei) => s + N.e[ei][2], 0), steps: merged, all: steps };
 }
 
+// Pistennummer aus dem Kartenfeld: dort stehen oft auch Rundennamen ("The Challenge, 153a")
+export const runNo = ref => (ref || '').split(/[,;]/).map(x => x.trim()).find(x => x.length <= 4 && /\d/.test(x)) || '';
 const RANK = { blau: 1, rot: 2, schwarz: 3, route: 4 }, BYRANK = ['', 'blau', 'rot', 'schwarz', 'route'];
 const LIFT = { gondola: 'Gondel', cable_car: 'Seilbahn', chair_lift: 'Sessellift', drag_lift: 'Schlepplift', 't-bar': 'Schlepplift', 'j-bar': 'Schlepplift', platter: 'Tellerlift', rope_tow: 'Seillift', magic_carpet: 'Förderband', mixed_lift: 'Kombibahn', funicular: 'Standseilbahn', railway: 'Bahn' };
 const COL = { blau: 'blau', rot: 'rot', schwarz: 'schwarz', route: 'Skiroute' };
@@ -96,7 +98,7 @@ export function stepText(N, s) {
   if (s.k === 2) return { icon: '🚶', text: 'Kurz zu Fuß oder schieben', min };
   if (s.k === 3) return { icon: '🚡', text: `Mit ${f[1] ? q(f[1]) : 'der Bahn'} ins Tal fahren`, min };
   if (s.k === 1) return { icon: '🚠', text: `${LIFT[f[3]] || 'Lift'} ${q(f[1])} hoch`.replace(/ $/, ''), min, lift: f[1] };
-  const name = [f[2] ? `Nr. ${f[2]}` : '', q(f[1])].filter(Boolean).join(' '), c = BYRANK[s.d] || f[3];
+  const no = runNo(f[2]), name = [no ? `Nr. ${no}` : '', q(f[1] || (no ? '' : f[2]))].filter(Boolean).join(' '), c = BYRANK[s.d] || f[3];
   return { icon: '⛷', text: `${c === 'route' ? 'Skiroute' : 'Piste'} ${name || ''} runter`.replace(/  +/g, ' '), min, diff: COL[c] || '' };
 }
 

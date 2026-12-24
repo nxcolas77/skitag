@@ -30,7 +30,9 @@ def arena(s, t): return dict(lifts=pair(t, r'BAHNEN & LIFTE (\d+) / (\d+)'), km=
 def oetztal(s, t):
     m = re.search(r'(\d+)-(\d+) cm Schneebericht', t)
     return dict(lifts=pair(t, r'(\d+) von (\d+) Lifte'), km=pair(t, N + ' von ' + N + 'km Pisten'), snow=snow(int(m[2]), int(m[1])) if m else None)
-def arlberg(s, t): return dict(lifts=pair(t, r'Lift facilities (\d+)/(\d+)'), km=pair(t, r'Ski runs (\d+)/(\d+) km'), snow=snow(one(t, r'Snow (\d+) cm on the mountain')))
+def arlberg(s, t):  # Seit Dezember 2026 nennt die Seite nur noch die offene Zahl; gesamt laut Skigebiet 85 Anlagen, 300 km
+    g = lambda pat, n: [one(t, pat + r' (\d+)'), n]
+    return dict(lifts=g('Lift facilities', 85), km=g('Ski runs', 300), snow=snow(one(t, r'Snow (\d+) cm on the mountain')))
 def axamer(s, t): return dict(ll=after(between(t, 'LIFT ÜBERSICHT', 'PISTEN ÜBERSICHT')), rl=runs(after(between(t, 'PISTEN ÜBERSICHT', 'ÜBERSICHT'))), lifts=count(between(t, 'LIFT ÜBERSICHT', 'PISTEN ÜBERSICHT')), slopes=pair(t, r'Pisten offen (\d+)/(\d+)'), snow=snow(one(t, r'Schneehöhe Berg (\d+)'), one(t, r'Schneehöhe Tal (\d+)')), note='nur Axamer Lizum, ohne Muttereralm')
 def dreizinnen(s, t): return dict(lifts=pair(t, r'Lifte (\d+)/(\d+) geöffnet'))
 def kuehtai(s, t): return dict(slopes=count(t, r'\boffen Nr\.', r'\bgeschlossen Nr\.'), rl=[[n, '', int(x == 'offen')] for x, n in re.findall(r'\b(offen|geschlossen) Nr\. (\d+[a-z]?)\b', t)])
@@ -120,6 +122,23 @@ SRC = {
  'd98cdd6d5e': ('https://www.alpenbahnen-spitzingsee.de/de/liftstatus.html', statuslist),
  '3768b8c925': ('https://www.dreizinnen.com/de/die-bergbahnen/info-service/betriebszeiten-aufstiegsanlagen', dreizinnen),
 }
+# Schneehöhen, die nicht auf der Lift-Seite stehen: eigene Seite je Gebiet -> (Berg, Tal)
+def two(pat, rev=False):
+    def f(t):
+        m = re.search(pat, t); assert m, 'nicht gefunden: ' + pat[:40]
+        a, b = int(m[1]), int(m[2]); return snow(b, a) if rev else snow(a, b)
+    return f
+SNOW = {
+ 'fa473fa12a': ('https://zugspitze.de/de/Service-Informationen/Wetter', two(r'Temperatur im Tal .{0,220}?Schneehöhe Berg (\d+) cm Schneehöhe Tal (\d+) cm')),
+ '180faeea32': ('https://www.saalbach.com/de/live-info/schneebericht', two(r'snow depth on slope (\d+) cm (\d+) cm', True)),
+ 'a12bb085d8': ('https://www.kuehtai.info/winter/skigebiet/schneebericht/', two(r'Neuschnee Tal (\d+) cm \d+ cm Berg (\d+) cm', True)),
+ '3768b8c925': ('https://www.dreizinnen.com/de/wetter', two(r'Bergstation (\d+) cm \d+ cm Talstation (\d+) cm')),
+ '3b83b24cb8': ('https://sdds4.intermaps.com/zugspitzarena/snowreport_zugspitzarena.aspx?lang=de', two(r'TAL (\d+) cm MITTE \d+ cm BERG (\d+) cm', True)),
+ '0eb3f50550': ('https://www.skiarlberg.at/de/live-infos/schnee-lawinenwarnbericht', two(r'Schneehöhe Tal (\d+) cm Berg (\d+) cm', True)),
+ 'bbbfaa2781': ('https://www.zillertalarena.com/info-service/livecams-wetter/schneebericht/', two(r'(\d+) cm Schneehöhe Berg (\d+) cm Schneehöhe Tal')),
+ '99f28adeac': ('https://www.stubaier-gletscher.com/stubai-live/schneebericht/', two(r'Tal 1700 m (\d+) cm Berg 3000 m (\d+) cm', True)),
+ '337c8cd2d6': ('https://www.steinplatte.tirol/de/wetterbericht.html', lambda t: snow(one(t, r'(\d+) cm Schneehöhe Berg'))),
+}
 RENDER = {SRC[i][0] for i in ('1eeb56a801', '37ee9c6ba5')}
 def render(u):
     c = shutil.which('google-chrome') or shutil.which('chromium'); assert c, 'Chrome fehlt'
@@ -152,7 +171,7 @@ def main(out):
     old = {}
     if os.path.exists(out): old = json.load(open(out))
     now = int(time.time() * 1000)
-    urls = sorted({u for u, _ in SRC.values()})
+    urls = sorted({u for u, _ in [*SRC.values(), *SNOW.values()]})
     def safe(u):
         for n in (1, 2):  # ein zweiter Versuch gegen kurze Aussetzer
             try:
@@ -171,6 +190,13 @@ def main(out):
         except Exception as e:
             bad += 1; print('ERR', i, u, repr(e)[:120], '|', page[1][:200] if page else '')
             if i in old: res[i] = old[i]  # alter Stand bleibt mit altem Zeitstempel, App blendet ihn nach 36 Std. aus
+    for i, (u, f) in SNOW.items():  # nur ergänzen; klappt es nicht, bleibt der Schneewert der Lift-Seite (falls da)
+        page, err = pages[u]
+        try:
+            if err: raise err
+            v = f(page[1]); assert v['berg'], 'keine Angabe'
+            if i in res and res[i]['at'] == now: res[i] = sane({**res[i], 'snow': v}); print('snow', i, v)
+        except Exception as e: print('SNOW-ERR', i, u, repr(e)[:120])
     json.dump(res, open(out, 'w'), ensure_ascii=False, indent=1)
     print(len(SRC) - bad, 'von', len(SRC))
     if bad == len(SRC): sys.exit(1)
