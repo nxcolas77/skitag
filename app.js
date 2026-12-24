@@ -10,6 +10,7 @@ import { recommend, parkTips } from './tips.js';
 import { loadNet, nearest, allPlaces, carNodes, route as findRoute, stepText, sketch, meters } from './route.js';
 import { MIX, loadParkWeather, loadParkDrive, rankParks, featText, stars, SOURCE } from './parkview.js';
 import * as explore from './explore.js';
+import * as rounds from './rounds.js';
 import * as goski from './goski.js';
 import * as profil from './profil.js';
 import { showWay, showRuns, showMe, alive } from './mapview.js';
@@ -270,14 +271,15 @@ function tipsCard(r, d, s) {
     if ($('#tipbox') !== box) return;
     const st = statusOf(N, LI[r.id]), R = recommend(N, d, s.parts.sight, S.pref, st);
     if (!R) { box.innerHTML = '<p class="sub" style="font-size:14px">Für dieses Gebiet reichen die Kartendaten nicht für Empfehlungen.</p>'; return; }
-    const PK = parkTips(N, s.parts.sight, st), parkHtml = PK.length ? `<p style="margin:${S.pref === 'park' ? '0' : '14px'} 0 4px"><b>Snowparks und Funslopes</b></p><ul class="parks">${PK.slice(0, S.pref === 'park' ? 6 : 3).map(p => `<li><b>${esc(p.name)}</b>${/park|slope/i.test(p.name) ? '' : ` <i class="tag">${p.kind === 'park' ? 'Snowpark' : 'Funslope'}</i>`}<br><span class="sub">${p.z.toLocaleString('de-DE')} m${p.lifts.length ? ` · ${p.closed ? 'Lift heute zu: ' : 'mit '}${esc(p.lifts.slice(0, 2).join(' oder '))}` : ''}</span></li>`).join('')}</ul>${S.pref === 'park' && s.parts.sight < 45 ? '<p class="sub" style="font-size:13.5px">Bei schlechter Sicht stehen tiefe Parks vorn: Kicker brauchen Kontrast.</p>' : ''}` : (S.pref === 'park' ? '<p class="sub" style="font-size:14px">In den Kartendaten ist für dieses Gebiet kein Snowpark eingezeichnet.</p>' : '');
+    const PK = parkTips(N, s.parts.sight, st), inNavi = new Set(allPlaces(N).filter(x => x.park).map(x => x.pv)), parkHtml = PK.length ? `<p style="margin:${S.pref === 'park' ? '0' : '14px'} 0 4px"><b>Snowparks und Funslopes</b></p><ul class="parks">${PK.slice(0, S.pref === 'park' ? 6 : 3).map(p => `<li>${inNavi.has(p.v) ? `<button class="pnav" data-park="${esc(p.name)}" data-pv="${p.v}">Hinfahren</button>` : ''}<b>${esc(p.name)}</b>${/park|slope/i.test(p.name) ? '' : ` <i class="tag">${p.kind === 'park' ? 'Snowpark' : 'Funslope'}</i>`}<br><span class="sub">${p.z.toLocaleString('de-DE')} m${p.lifts.length ? ` · ${p.closed ? 'Lift heute zu: ' : 'mit '}${esc(p.lifts.slice(0, 2).join(' oder '))}` : ''}</span></li>`).join('')}</ul>${S.pref === 'park' && s.parts.sight < 45 ? '<p class="sub" style="font-size:13.5px">Bei schlechter Sicht stehen tiefe Parks vorn: Kicker brauchen Kontrast.</p>' : ''}` : (S.pref === 'park' ? '<p class="sub" style="font-size:14px">In den Kartendaten ist für dieses Gebiet kein Snowpark eingezeichnet.</p>' : '');
     const label = (p, i) => p.half === 'am' ? 'Vormittags' : p.half === 'pm' ? 'Nachmittags' : i ? 'Auch gut' : 'Am besten heute';
     const icon = { blau: 'blau', rot: 'rot', schwarz: 'schwarz', route: 'Skiroute' };
     box.innerHTML = `${S.pref === 'park' ? parkHtml : ''}${R.fog ? '<p class="sub" style="font-size:14px;margin-bottom:6px">Heute ist die Sicht schlecht, deshalb stehen tiefe Runden vorn.</p>' : ''}
-      <ol class="way tips">${R.list.map((p, i) => `<li><span class="ic">${i + 1}</span><span><small class="when">${label(p, i)}</small><b>${esc(p.c.name)}</b>${p.c.diffs.map(x => ` <i class="tag t-${x}">${icon[x]}</i>`).join('')}
+      <ol class="way tips">${R.list.map((p, i) => `<li><span class="ic">${i + 1}</span><button class="tipb" data-tip="${i}"><small class="when">${label(p, i)}</small><b>${esc(p.c.name)}</b>${p.c.diffs.map(x => ` <i class="tag t-${x}">${icon[x]}</i>`).join('')}
         <br><span class="sub" style="font-size:14px">${p.c.bot.toLocaleString('de-DE')} bis ${p.c.top.toLocaleString('de-DE')} m${p.c.names.length ? ' · ' + esc(p.c.names.slice(0, 3).join(', ')) : ''}</span>
-        ${p.why.length ? `<br><span style="font-size:14px">${esc(cap(p.why.slice(0, 3).join(', ')))}.</span>` : ''}<br><small>Eine Runde dauert etwa ${p.c.lap} Minuten</small></span></li>`).join('')}</ol>
+        ${p.why.length ? `<br><span style="font-size:14px">${esc(cap(p.why.slice(0, 3).join(', ')))}.</span>` : ''}<br><small>Eine Runde dauert etwa ${p.c.lap} Minuten</small><span class="tipgo">Abfahrten auf der Karte ansehen ›</span></button></li>`).join('')}</ol>
       <p class="sub" style="font-size:13.5px">Eine Runde heißt: mit dem Lift hoch und auf einer der Pisten wieder zur Talstation des Lifts. ${R.any ? 'Was laut Skigebiet heute zu ist, ist rausgenommen.' : 'Ob alles offen ist, weiß die App für dieses Gebiet nicht.'} Hangrichtung, Höhe und Parks stammen aus OpenStreetMap.</p>${S.pref !== 'park' ? parkHtml : ''}`;
+    box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tip) rounds.open(N, R.list[+b.dataset.tip], { rid: r.id, esc, shut: st.closed, go: c => navTo(x => x.kind === 'Talstationen' && (x.targets[0] === N.f[c.li][4][0] || x.name === `${c.name}, Talstation`)) }); else if (b.dataset.pv) navTo(x => x.park && x.pv === +b.dataset.pv && x.park === b.dataset.park); };
   });
   return `<h3 id="tips">Empfohlene Runden</h3><div class="card" id="tipbox"><p class="sub" style="font-size:14px">Pistenplan wird geladen …</p></div>`;
 }
@@ -294,14 +296,19 @@ async function wayInit(r, dr) {
   // Ziele: zuerst das Auto (jede Talstation mit Parkplatz), dann alle Orte; Starts: alle Orte
   const want = (dr?.at || r.access[0]).n, A = allPlaces(N);
   const D = [...carNodes(N).map(c => ({ name: `Zum Auto: Talstation ${c.name}`, targets: [c.v], kind: 'Zurück zum Auto', car: c.name })), ...A];
-  box.innerHTML = `<p class="sub" style="font-size:14px">Von jeder Hütte, Piste oder Station zu jeder anderen: Die App sucht den schnellsten Weg über Pisten und Lifte.</p>
+  box.innerHTML = `<p class="sub" style="font-size:14px">Zu Hütten, Pisten, Stationen${N.pk?.length ? ' und Snowparks' : ''}: Die App sucht den schnellsten Weg über Pisten und Lifte.</p>
     <div class="btns"><button class="btn p" data-act="gps">📍 Ich bin hier</button></div>
-    <label for="wayFrom">Oder ich bin bei</label><select id="wayFrom"><option value="">Hütte, Station oder Piste wählen</option>${optGroups(A)}</select>
+    <label for="wayFrom">Oder ich bin bei</label><select id="wayFrom"><option value="">Hütte, Station, Piste oder Park wählen</option>${optGroups(A)}</select>
     <label for="wayTo">Ich will zu</label><select id="wayTo">${optGroups(D, Math.max(0, D.findIndex(d => d.car === want)))}</select>
     <div id="wayOut"></div>`;
   box.N = N; box.rid = r.id; box.A = A; box.D = D;
   $('#wayFrom').onchange = e => { if (e.target.value !== '') wayShow(A[+e.target.value].v); };
   $('#wayTo').onchange = () => box.from != null && wayShow(box.from, box.note);
+}
+// Ziel im Navi vorwählen und hinspringen
+function navTo(test) {
+  const box = $('#waybox'), i = box?.D ? box.D.findIndex(test) : -1; if (i >= 0) { $('#wayTo').value = i; if (box.from != null) wayShow(box.from, box.note); else $('#wayOut').innerHTML = `<p class="hint">Ziel: <b>${esc(box.D[i].name)}</b>. Sag der App noch, wo du bist.</p>`; }
+  $('#way')?.scrollIntoView();
 }
 function wayShow(from, note = '') {
   const box = $('#waybox'), N = box?.N; if (!N) return; box.from = from; box.note = note;
@@ -315,7 +322,7 @@ function wayShow(from, note = '') {
   if (!r) { out.innerHTML = `${note}<p class="hint">Kein Weg über Pisten gefunden. Entweder fehlt in den Kartendaten ein Stück, oder du musst hier den Skibus nehmen.</p>`; return; }
   const S2 = r.steps.map(s => stepText(N, s)), lifts = S2.filter(x => x.lift).map(x => x.lift);
   const used = r.steps.filter(s => s.k === 1).map(s => s.f), unknown = used.filter(f => !st.known.has(f)).map(f => N.f[f][1] || 'Lift');
-  out.innerHTML = `${note}<p style="margin-top:14px"><b class="hi">Etwa ${Math.max(1, Math.round(r.sec / 60))} Minute${r.sec < 90 ? '' : 'n'}</b> ${dest.car ? `bis zum Auto an der Talstation ${esc(dest.car)}` : `bis ${esc(dest.kind === 'Pisten' ? 'zur Piste ' + dest.name : dest.name)}`}</p>
+  out.innerHTML = `${note}<p style="margin-top:14px"><b class="hi">Etwa ${Math.max(1, Math.round(r.sec / 60))} Minute${r.sec < 90 ? '' : 'n'}</b> ${dest.car ? `bis zum Auto an der Talstation ${esc(dest.car)}` : `bis ${esc(dest.kind === 'Pisten' ? 'zur Piste ' + dest.name : dest.park ? 'zum Park ' + dest.name : dest.name)}`}</p>${dest.off > 120 ? `<p class="hint">Der Park ist in der Karte nicht ganz angebunden. Die Route endet rund ${Math.round(dest.off / 50) * 50} m davor, dann nach der Beschilderung.</p>` : ''}
     <ol class="way">${S2.map(x => `<li><span class="ic">${x.icon}</span><span>${esc(x.text)}${x.diff ? ` <i class="tag t-${x.diff === 'Skiroute' ? 'route' : x.diff}">${x.diff}</i>` : ''}</span><small>${x.min} Min</small></li>`).join('')}</ol>
     <div class="mapbox tall" id="waymap">${sketch(N, r, from)}</div><button class="more" data-act="follow">📍 Meinen Standort auf der Karte zeigen</button>
     ${viaClosed ? `<p class="hint"><b>Heute ist laut Skigebiet kein offener Weg dorthin bekannt.</b> Die Route nutzt Gesperrtes: ${esc([...new Set(r.all.filter(s => closed.has(s.f)).map(s => N.f[s.f][1] || (N.f[s.f][0] === 'l' ? 'ein Lift' : 'eine Piste')))].join(', '))}. Frag am Lift oder fahr mit einer Bahn ins Tal.</p>` : ''}
@@ -323,14 +330,13 @@ function wayShow(from, note = '') {
   wayMap(box.rid, r, N);
 }
 // Weg im 3D-Gelände. Klappt die Karte nicht (kein Netz), bleibt die Skizze stehen.
-const SHORT = { blau: 'b', rot: 'r', schwarz: 's', route: 'x' };
 let follow = null; const unfollow = () => { if (follow != null) navigator.geolocation.clearWatch(follow); follow = null; };
 async function wayMap(rid, r, N) {
   unfollow(); const el = $('#waymap'), old = el.innerHTML;
   try {
     const F = await loadArea(rid); if (!el.isConnected) return; explore.closeMaps($('#wayOut')); explore.closeMaps();
     el.innerHTML = ''; const m = await explore.openMap(el, { center: [N.n[r.end][1], N.n[r.end][0]], zoom: 12, embed: true }); if (!m) return; el.map = m; m._stop = unfollow;
-    showRuns(m, F); showWay(m, r.all.map(s => ({ k: s.k, d: s.k === 0 ? SHORT[N.f[s.f][3]] || '' : '', c: s.nodes.map(v => [N.n[v][1], N.n[v][0]]) })));
+    showRuns(m, F); showWay(m, rounds.lines(N, r.all));
   } catch (x) { console.warn(x); if (el.isConnected) el.innerHTML = old; }
 }
 function wayFollow(b) {
@@ -355,7 +361,7 @@ const TABS = { home: 'Empfehlung', karte: 'Karte', ski: 'Go Skiing', profil: 'Pr
 function route() {
   const D = dates(); if (!D.includes(S.date)) S.date = D[1] || D[0];
   const id = decodeURIComponent(location.hash.slice(1)), [tab, focus] = id.split(':'), page = tab === 'karte' || tab === 'ski' || tab === 'profil' ? tab : id ? 'detail' : 'home'; if (page !== 'detail') TAB = page;
-  explore.closeMaps(); unfollow();
+  if ($('#round').open) $('#round').close(); explore.closeMaps(); unfollow();
   for (const [el, on] of [['#home', page === 'home'], ['#detail', page === 'detail'], ['#map', page === 'karte'], ['#go', page === 'ski'], ['#profil', page === 'profil']]) { $(el).hidden = !on; if (!on && el !== '#home') $(el).innerHTML = ''; }
   $('#tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button data-tab="${k}" ${k === TAB ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${t}</button>`).join('');
   if (page === 'karte') { scrollTo(0, 0); return explore.mapTab($('#map'), focus); }

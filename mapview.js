@@ -111,12 +111,13 @@ export async function sunLayer(map, box, F) {
   };
 }
 // Route im Skigebiet: steps = [{ k, d, c: [[lon, lat]] }]
-export function showWay(map, steps) {
-  map.getSource('way').setData({ type: 'FeatureCollection', features: [...steps.filter(s => s.c.length > 1).map(s => geo('LineString', s.c, { k: s.k, d: s.d })), geo('Point', steps[0].c[0], { e: 'a' }), geo('Point', steps.at(-1).c.at(-1), { e: 'b' })] });
+// extra: nur mitgezeichnet (z. B. der Lift). face: Blick auf den Hang von unten, wie auf einem Pistenplan
+export function showWay(map, steps, { extra = [], face = false } = {}) {
+  map.getSource('way').setData({ type: 'FeatureCollection', features: [...[...extra, ...steps].filter(s => s.c.length > 1).map(s => geo('LineString', s.c, { k: s.k, d: s.d })), geo('Point', steps[0].c[0], { e: 'a' }), geo('Point', steps.at(-1).c.at(-1), { e: 'b' })] });
   for (const id of ['pistes', 'case']) map.setPaintProperty(id, 'line-opacity', .35);
-  const P = steps.flatMap(s => s.c), xs = P.map(p => p[0]), ys = P.map(p => p[1]), a = P[0], b = P.at(-1);
+  const Q = steps.flatMap(s => s.c), a = Q[0], b = Q.at(-1), P = [...Q, ...extra.flatMap(s => s.c)], xs = P.map(p => p[0]), ys = P.map(p => p[1]);
   // Blick bergab bzw. in Laufrichtung, damit links und rechts stimmen
-  const bearing = Math.atan2((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI;
+  const bearing = Math.atan2((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI + (face ? 180 : 0);
   map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 46, pitch: 55, bearing, maxZoom: 15, duration: 900 });
 }
 export const showMe = (map, p) => map.getSource('me').setData(p ? geo('Point', p, {}) : empty);

@@ -39,7 +39,7 @@ export function circuits(N, st = { closed: new Set(), known: new Set() }) {
 
 // d: Tageswetter, sight: 0–100, pref: piste|powder|park
 export function recommend(N, d, sight, pref, st = { closed: new Set(), known: new Set() }) {
-  const C = circuits(N, st).filter(c => !c.liftClosed && c.runs.length && c.vert >= 80);
+  const C = circuits(N, st).filter(c => !c.liftClosed && c.runs.length && c.vert >= 80 && c.km * 1000 >= c.vert * 1.8); // sonst fehlt die eigentliche Abfahrt in den Kartendaten
   if (!C.length) return null;
   const hi = Math.max(...C.map(c => c.top)), lo = Math.min(...C.map(c => c.bot)), span = Math.max(1, hi - lo);
   const parkAt = {}; for (const [name, kind, , , lifts] of N.pk || []) if (kind === 'park') for (const i of lifts) parkAt[i] ??= name;
@@ -74,10 +74,10 @@ export function recommend(N, d, sight, pref, st = { closed: new Set(), known: ne
 
 // Snowparks (park) und Funslopes (fun) aus OpenStreetMap, mit dem Lift, der hinführt. Bei schlechter Sicht zuerst die tiefen.
 export function parkTips(N, sight, st = { closed: new Set(), known: new Set() }) {
-  const P = (N.pk || []).map(([name, kind, , z, lifts]) => {
+  const P = (N.pk || []).map(([name, kind, v, z, lifts]) => {
     const L = lifts.map(i => ({ name: N.f[i][1] || 'Lift', closed: st.closed.has(i), known: st.known.has(i) }));
     const open = L.filter(l => !l.closed);
-    return { name, kind, z, lifts: (open.length ? open : L).map(l => l.name), closed: L.length > 0 && !open.length, known: L.some(l => l.known) };
+    return { name, kind, v, z, lifts: (open.length ? open : L).map(l => l.name), closed: L.length > 0 && !open.length, known: L.some(l => l.known) };
   });
   const top = Math.max(0, ...P.map(p => p.z)), low = Math.min(...P.map(p => p.z));
   const s = p => (p.kind === 'park' ? 30 : 0) - (p.closed ? 100 : 0) + (sight < 45 && top > low ? (top - p.z) / (top - low) * 25 : 0);

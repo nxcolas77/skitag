@@ -27,6 +27,18 @@ export function places(N) {
   return out.sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
+// Manche Parks sind im Pistennetz nicht angebunden. Dann zählt der nächste Punkt (höchstens 500 m), den man vom Auto aus erreicht und von dem man zurückkommt
+function parkSpot(N, pv) {
+  if (!N.reach) {
+    const rev = N.n.map(() => []); N.e.forEach(e => rev[e[1]].push(e[0]));
+    const walk = next => { const seen = new Set(N.car), st = [...N.car]; while (st.length) for (const w of next(st.pop())) if (!seen.has(w)) { seen.add(w); st.push(w); } return seen; };
+    const to = walk(v => N.adj[v].map(i => N.e[i][1])), back = walk(v => rev[v]); N.reach = [...to].filter(v => back.has(v));
+  }
+  let v = null, off = 500; for (const x of N.reach) { const d = meters(N.n[pv], N.n[x]); if (d < off) { off = d; v = x; } }
+  // Eigener Bereich ohne Verbindung zum Auto (z. B. nur per Skibus): Der Park bleibt wählbar, wenn ihn im Netz irgendetwas erreicht
+  if (v == null) return N.e.some(e => e[1] === pv) ? { v: pv, targets: [pv], off: 0 } : {};
+  return { v, targets: [v], off: Math.round(off) };
+}
 // Alle Orte fürs Navi: Hütten, Berg- und Talstationen, Pisten. targets: Knoten, an denen man angekommen ist; v: Startknoten
 export function allPlaces(N) {
   const hut = N.h.map(([name, v]) => ({ name, v, targets: [v], kind: 'Hütten' }));
@@ -39,8 +51,10 @@ export function allPlaces(N) {
   N.f.forEach(f => { if (f[0] !== 'p' || !(f[1] || f[2])) return; const no = runNo(f[2]), key = no ? `Nr. ${no}${f[1] ? ' „' + f[1] + '“' : ''}` : `„${f[1] || f[2]}“`;
     const r = runs.get(key) || { name: key, nodes: [], diff: f[3] }; r.nodes.push(...f[4]); runs.set(key, r); });
   const run = [...runs.values()].filter(r => r.nodes.length > 2).map(r => ({ name: r.name, v: r.nodes.reduce((a, b) => (N.n[b][2] || 0) > (N.n[a][2] || 0) ? b : a), targets: [...new Set(r.nodes)], kind: 'Pisten', diff: r.diff }));
+  // Snowparks und Funslopes aus der Pistenkarte. Allgemeine Namen bekommen die Höhe dazu, damit man sie unterscheiden kann
+  const park = (N.pk || []).map(([name, kind, pv, z]) => ({ pv, ...parkSpot(N, pv), name: /^(fun-?park|snowpark|funslope|family ?park)$/i.test(name) && z ? `${name} auf ${z.toLocaleString('de-DE')} m` : name, park: name, kind: kind === 'park' ? 'Snowparks' : 'Funslopes und Spaßpisten' })).filter(p => p.v != null).sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name, 'de'));
   const by = (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true });
-  return [...hut.sort(by), ...top.sort(by), ...bot.sort(by), ...run.sort(by)];
+  return [...park, ...hut.sort(by), ...top.sort(by), ...bot.sort(by), ...run.sort(by)];
 }
 
 // Talstationen mit dem Auto: Name -> Knoten

@@ -9,6 +9,7 @@ Start lokal: `python3 -m http.server 8741` in diesem Ordner, dann http://localho
 - `alps/` alle rund 725 Skigebiete der Alpen für die Karte (erzeugt mit `tools/build_alps.py` aus OpenSkiData), `alps.js` Laden, Suche und Wetter dazu
 - `mapview.js` Karte (MapLibre in `vendor/`, eigener Stil), `explore.js` Karten-Tab, Blick ins Skigebiet und Gebietsseite, `sun.js` Sonnenhänge aus Sonnenstand und Gelände, `cams.js` Webcam-Links
 - `profil.js` Profil mit Bild, Name, Saison, Freunden und Rangliste (nur auf dem Gerät, Austausch per Code `BSF1.`)
+- `rounds.js` Fenster zu einer empfohlenen Runde: 3D-Karte, Steilheit, Kurven, Höhenprofil, Flug über die Piste
 - `goski.js` Go Skiing (Testversion), `track.js` Auswertung eines Skitags; Aufzeichnungen bleiben auf dem Gerät
 - `tools/build_data.py` erzeugt `resorts.js` aus OpenSkiMap- und EAWS-Daten
 - Quellen: Open-Meteo (frei nur nicht-kommerziell), avalanche.report/EAWS, OpenStreetMap/OpenSkiMap (ODbL), OSRM-Demoserver (nur für kleine Nutzerzahl), OpenFreeMap (Grundkarte), Mapterhorn (Gelände), MapLibre GL JS (BSD-3)
