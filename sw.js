@@ -30,6 +30,6 @@ self.addEventListener('notificationclick', e => {
 });
 // Eigene Dateien immer beim Server auf Neuerungen prüfen, sonst bleibt nach einem Update bis zu 10 Minuten Altes liegen
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
+  if (e.request.method !== 'GET' || e.request.destination === 'worker' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).catch(() => fetch(e.request)));
 });

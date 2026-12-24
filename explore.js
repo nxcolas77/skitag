@@ -29,6 +29,7 @@ export async function openMap(el, o, again) {
 function guard(el, m, again) {
   const note = (t, b) => { if (!alive(m) || !el.isConnected || $('.mapnote', el)) return; const d = document.createElement('div'); d.className = 'mapnote'; d.innerHTML = `<p>${t}</p>${again ? `<button class="btn sm">${b}</button>` : ''}`; if (again) d.querySelector('button').onclick = e => { e.stopPropagation(); redo(); }; el.append(d); };
   const redo = () => { if (!alive(m)) return; m._stop?.(); maps.delete(m); m.remove(); if (el.isConnected) again(); };
+  m.on('error', e => { if (/Worker failed/.test(e.error?.message) && again && !(Date.now() - guard.last < 20000)) { guard.last = Date.now(); forget(); redo(); } });
   let ready = false; m.once('idle', () => { ready = true; $('.mapnote', el)?.remove(); });
   seen(14000).then(() => { if (!ready) note('Die Karte lädt sehr langsam.', 'Neu laden'); });
   m.on('webglcontextlost', () => seen(1500).then(() => { if (!alive(m) || !m.getCanvas().getContext('webgl2')?.isContextLost()) return; if (again && !(Date.now() - guard.last < 60000)) { guard.last = Date.now(); redo(); } else note('Dem Handy ist der Speicher für die Karte ausgegangen.', 'Neu laden'); }));

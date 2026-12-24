@@ -5,7 +5,10 @@ import { DEM, terrain, shade, splitRuns, at } from './sun.js';
 let lib, tries = 0; const load = () => lib ??= (async () => {
   if (!document.querySelector('link[href*=maplibre]')) await new Promise((ok, no) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/maplibre-gl.css'; l.onload = ok; l.onerror = () => { l.remove(); no(new Error('Kartenstil')); }; document.head.append(l); });
   // Safari merkt sich einen fehlgeschlagenen Import bis zum Neustart, darum beim nächsten Versuch eine andere Adresse
-  return import('./vendor/maplibre-gl.mjs' + (tries ? '?n=' + tries : ''));
+  // Das Rechenprogramm der Karte selbst laden und als Blob starten: Holt es der Browser, während der Hintergrunddienst (sw.js) startet oder wechselt, scheitert es in Safari und die Karte bleibt leer
+  const code = fetch('vendor/maplibre-gl-worker.mjs').then(r => { if (!r.ok) throw new Error('Kartenprogramm ' + r.status); return r.text(); });
+  const [M, src] = await Promise.all([import('./vendor/maplibre-gl.mjs' + (tries ? '?n=' + tries : '')), code]);
+  M.setWorkerUrl(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); return M;
 })().catch(e => { lib = null; tries++; throw e; });
 export const forget = () => { if (lib) { lib = null; tries++; } document.querySelectorAll('link[href*=maplibre]').forEach(l => l.sheet || l.remove()); }; // hängenden Ladeversuch verwerfen
 
