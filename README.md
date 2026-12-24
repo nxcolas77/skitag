@@ -4,7 +4,7 @@ Web-App: Datum und Vorliebe wählen, bestes Skigebiet erhalten.
 Start lokal: `python3 -m http.server 8741` in diesem Ordner, dann http://localhost:8741
 
 - `app.js` Oberfläche, `score.js` Punkteformel, `api.js` Datenabruf, `resorts.js` 24 Skigebiete (erzeugt), `night.js` Nachtskifahren, `hours.js` Liftzeiten je Gebiet
-- `net/` Pisten- und Liftnetz je Gebiet (erzeugt mit `tools/build_net.py`), `route.js` Navi im Skigebiet, von jedem Ort zu jedem Ort, `status.js` ordnet den Liftstatus der Skigebiete den Liften und Pisten der Karte zu, `tips.js` empfohlene Runden und Snowparks
+- `net/` Pisten- und Liftnetz je Gebiet (erzeugt mit `tools/build_net.py`, danach `tools/extra_parks.py` für fehlende Snowparks), `route.js` Navi im Skigebiet, von jedem Ort zu jedem Ort, `status.js` ordnet den Liftstatus der Skigebiete den Liften und Pisten der Karte zu, `tips.js` empfohlene Runden und Snowparks
 - `parks.js` Snowparks im Alpenraum (erzeugt mit `tools/build_parks.py` aus dem Snowpark Directory der World Snowboard Federation), `parkview.js` Rangliste der Parks nach Ausstattung, Wetter am Park und Fahrzeit
 - `alps/` alle rund 725 Skigebiete der Alpen für die Karte (erzeugt mit `tools/build_alps.py` aus OpenSkiData), `alps.js` Laden, Suche und Wetter dazu
 - `mapview.js` Karte (MapLibre in `vendor/`, eigener Stil), `explore.js` Karten-Tab, Blick ins Skigebiet und Gebietsseite, `sun.js` Sonnenhänge aus Sonnenstand und Gelände, `cams.js` Webcam-Links

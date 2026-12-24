@@ -2,10 +2,12 @@
 import { loadArea, DIFF } from './alps.js';
 import { DEM, terrain, shade, splitRuns, at } from './sun.js';
 
-let lib; const load = () => lib ??= (async () => {
-  if (!document.querySelector('link[href*=maplibre]')) await new Promise((ok, no) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/maplibre-gl.css'; l.onload = ok; l.onerror = no; document.head.append(l); });
-  return import('./vendor/maplibre-gl.mjs');
-})().catch(e => { lib = null; throw e; });
+let lib, tries = 0; const load = () => lib ??= (async () => {
+  if (!document.querySelector('link[href*=maplibre]')) await new Promise((ok, no) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/maplibre-gl.css'; l.onload = ok; l.onerror = () => { l.remove(); no(new Error('Kartenstil')); }; document.head.append(l); });
+  // Safari merkt sich einen fehlgeschlagenen Import bis zum Neustart, darum beim nächsten Versuch eine andere Adresse
+  return import('./vendor/maplibre-gl.mjs' + (tries ? '?n=' + tries : ''));
+})().catch(e => { lib = null; tries++; throw e; });
+export const forget = () => { if (lib) { lib = null; tries++; } document.querySelectorAll('link[href*=maplibre]').forEach(l => l.sheet || l.remove()); }; // hängenden Ladeversuch verwerfen
 
 const FONT = ['Noto Sans Regular'], BOLD = ['Noto Sans Bold'], NAME = ['coalesce', ['get', 'name:de'], ['get', 'name']];
 const COL = ['match', ['get', 'd'], 'b', '#2d7dd2', 'r', '#d63a3a', 's', '#1b1b1b', 'x', '#e08a1e', '#7b8794'];
@@ -55,12 +57,13 @@ export const bounds = b => [[b[0], b[1]], [b[2], b[3]]];
 
 // el: Kasten. o: { box | center+zoom, embed: in einer Seite eingebettet (zwei Finger), pitch, bearing }
 export async function createMap(el, o = {}) {
-  const M = await load(); if (!el.isConnected) return null;
-  const map = new M.Map({ container: el, style: style(), attributionControl: { compact: true }, cooperativeGestures: !!o.embed, maxPitch: 75, minZoom: 4.5, maxZoom: 16.5, dragRotate: true, fadeDuration: 150,
+  const M = await load(); if (!el.isConnected || o.off?.()) return null;
+  const map = new M.Map({ container: el, style: style(), attributionControl: { compact: true }, cooperativeGestures: !!o.embed, pixelRatio: Math.min(devicePixelRatio || 1, 2), maxPitch: 75, minZoom: 4.5, maxZoom: 16.5, dragRotate: true, fadeDuration: 150,
     maxBounds: [[1, 41.5], [21, 50.5]], pitch: o.pitch || 0, bearing: o.bearing || 0, ...(o.box ? { bounds: bounds(o.box), fitBoundsOptions: { padding: 22, pitch: o.pitch || 0, bearing: o.bearing || 0 } } : { center: o.center || [10.9, 46.9], zoom: o.zoom || 6.1 }),
     locale: { 'CooperativeGesturesHandler.MobileHelpText': 'Mit zwei Fingern bewegst du die Karte', 'CooperativeGesturesHandler.MacHelpText': '⌘ halten und scrollen zum Zoomen', 'CooperativeGesturesHandler.WindowsHelpText': 'Strg halten und scrollen zum Zoomen', 'NavigationControl.ResetBearing': 'Karte drehen und kippen', 'NavigationControl.ZoomIn': 'Näher', 'NavigationControl.ZoomOut': 'Weiter weg', 'AttributionControl.ToggleAttribution': 'Quellen' } });
   map.addControl(new M.NavigationControl({ visualizePitch: true }), 'top-right');
   map.on('error', e => console.warn('Karte:', e.error?.message));
+  o.made?.(map);
   await new Promise(ok => map.once('style.load', ok));
   map.setTerrain({ source: 'dem3d', exaggeration: 1.15 });
   map.setSky?.({ 'sky-color': '#8fc1e8', 'horizon-color': '#eaf5fc', 'fog-color': '#eaf5fc', 'sky-horizon-blend': .6, 'horizon-fog-blend': .6, 'fog-ground-blend': .85 });

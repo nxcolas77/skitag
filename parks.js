@@ -1,5 +1,5 @@
 // Automatisch erzeugt (tools/build_parks.py). Parkdaten: World Snowboard Federation, Snowpark Directory
-// (worldsnowboardfederation.org), Stand Dezember 2026; drei Ergänzungen aus OpenStreetMap. rough: Angaben wirken geschätzt.
+// (worldsnowboardfederation.org), Stand Dezember 2026; vier Ergänzungen (OpenStreetMap, Skigebiete). rough: Angaben wirken geschätzt.
 export const PARKS = [
 {
 "name": "AREA 47 Snowpark Sölden",
@@ -537,6 +537,33 @@ export const PARKS = [
 "ok": false,
 "rid": null,
 "id": "familypark-wildkogel"
+},
+{
+"name": "Golden Roofpark",
+"resort": "Axamer Lizum",
+"c": "AT",
+"lat": 47.1899,
+"lon": 11.2841,
+"z": 2080,
+"n": 19,
+"kick": null,
+"jib": null,
+"pipe": null,
+"stars": null,
+"lv": null,
+"lift": false,
+"shape": false,
+"night": false,
+"season": "",
+"web": "https://www.axamer-lizum.at/winter/freestyle",
+"insta": "",
+"src": "",
+"rough": true,
+"ok": false,
+"lines": "Kicker, Rails und Boxen für alle Stufen",
+"q": 66,
+"rid": "4d065e674f",
+"id": "golden-roofpark"
 },
 {
 "name": "JatzPark & Bolgen Superpipe",

@@ -836,8 +836,10 @@ export const RESORTS = [
    "rot": 20,
    "schwarz": 5
   },
-  "park": 0,
-  "parks": [],
+  "park": 1,
+  "parks": [
+   "Golden Roofpark"
+  ],
   "runs": [
    {
     "n": "Axamer Abfahrt",
@@ -1035,8 +1037,12 @@ export const RESORTS = [
    "rot": 4,
    "schwarz": 1
   },
-  "park": 0,
-  "parks": [],
+  "park": 1,
+  "parks": [
+   "Snowpark Ehrwalder Alm",
+   "Familypark Ehrwalder Alm",
+   "Funslope Ehrwalder Alm"
+  ],
   "runs": [
    {
     "n": "11 - Hochfeldern",
@@ -1091,7 +1097,9 @@ export const RESORTS = [
    "schwarz": 1
   },
   "park": 0,
-  "parks": [],
+  "parks": [
+   "Funpark Plattensteig"
+  ],
   "runs": [
    {
     "n": "Familienabfahrt",
@@ -1152,7 +1160,9 @@ export const RESORTS = [
    "schwarz": 0
   },
   "park": 0,
-  "parks": [],
+  "parks": [
+   "Funslope Zugspitze"
+  ],
   "runs": [
    {
     "n": "Riffelabfahrt",
@@ -1526,7 +1536,12 @@ export const RESORTS = [
    "schwarz": 9
   },
   "park": 0,
-  "parks": [],
+  "parks": [
+   "Cross-Slope Sonnleiten",
+   "Cross-Slope Kameriot",
+   "Kids Ski Cross Untertal",
+   "Family Funslopes an Rotwand und Helm"
+  ],
   "runs": [
    {
     "n": "II - Popera",

@@ -42,7 +42,7 @@ async function finish(P, date, areaHint) {
   if (a) {
     const [F, T] = await Promise.all([loadArea(a.id).catch(() => null), terrain(a.box).catch(() => null)]);
     if (F) nameAt = (lat, lon) => { let best = '', d = 60; for (const r of F.runs) if (r.name) for (let i = 1; i < r.c.length; i++) { const k = Math.cos(lat * Math.PI / 180), [ax, ay] = r.c[i - 1], [bx, by] = r.c[i], dx = (bx - ax) * k, dy = by - ay, px = (lon - ax) * k, py = lat - ay, t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1))), m = Math.hypot(px - t * dx, py - t * dy) * 111195; if (m < d) { d = m; best = r.name; } } return best; };
-    if (T) { const H = X.W().by[a.id]?.[date]?.hours, cache = new Map(); sun = (t, lat, lon) => { const q = Math.floor(t / 6e5); if (!cache.has(q)) cache.set(q, sunAt(T, q * 6e5 + 3e5)); const h = H?.find(x => x[0] === new Date(t).getHours() + 1); return cache.get(q)(lat, lon) > .02 ? (h ? h[3] / 60 : H ? 0 : 1) : 0; }; }
+    if (T) { const H = X.W()?.by[a.id]?.[date]?.hours, cache = new Map(); sun = (t, lat, lon) => { const q = Math.floor(t / 6e5); if (!cache.has(q)) cache.set(q, sunAt(T, q * 6e5 + 3e5)); const h = H?.find(x => x[0] === new Date(t).getHours() + 1); return cache.get(q)(lat, lon) > .02 ? (h ? h[3] / 60 : H ? 0 : 1) : 0; }; }
   }
   const r = analyse(P, { sun, nameAt }); return r && { ...r, date, area: a?.id || '', name: a?.name || 'Unbekanntes Gebiet' };
 }

@@ -52,7 +52,7 @@ export function allPlaces(N) {
     const r = runs.get(key) || { name: key, nodes: [], diff: f[3] }; r.nodes.push(...f[4]); runs.set(key, r); });
   const run = [...runs.values()].filter(r => r.nodes.length > 2).map(r => ({ name: r.name, v: r.nodes.reduce((a, b) => (N.n[b][2] || 0) > (N.n[a][2] || 0) ? b : a), targets: [...new Set(r.nodes)], kind: 'Pisten', diff: r.diff }));
   // Snowparks und Funslopes aus der Pistenkarte. Allgemeine Namen bekommen die Höhe dazu, damit man sie unterscheiden kann
-  const park = (N.pk || []).map(([name, kind, pv, z]) => ({ pv, ...parkSpot(N, pv), name: /^(fun-?park|snowpark|funslope|family ?park)$/i.test(name) && z ? `${name} auf ${z.toLocaleString('de-DE')} m` : name, park: name, kind: kind === 'park' ? 'Snowparks' : 'Funslopes und Spaßpisten' })).filter(p => p.v != null).sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name, 'de'));
+  const park = (N.pk || []).map(([name, kind, pv, z, , rough]) => ({ pv, rough: !!rough, ...parkSpot(N, pv), name: /^(fun-?park|snowpark|funslope|family ?park)$/i.test(name) && z ? `${name} auf ${z.toLocaleString('de-DE')} m` : name, park: name, kind: kind === 'park' ? 'Snowparks' : 'Funslopes und Spaßpisten' })).filter(p => p.v != null).sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name, 'de'));
   const by = (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true });
   return [...park, ...hut.sort(by), ...top.sort(by), ...bot.sort(by), ...run.sort(by)];
 }

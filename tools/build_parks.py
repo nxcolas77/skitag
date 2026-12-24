@@ -11,6 +11,8 @@ EXTRA = [
          web='https://www.saalfelden-leogang.com/nitro-snowpark-en'),
     dict(name='Snowpark Fiss', resort_name='Serfaus-Fiss-Ladis', lat=47.0835, lon=10.5921, z=2200, c='AT', lines=None, q=62, web='https://www.serfaus-fiss-ladis.at'),
     dict(name='Crystal Ground Funpark', resort_name='Fellhorn/Kanzelwand (Oberstdorf)', lat=47.3557, lon=10.1875, z=1110, c='DE', lines=None, q=58, web='https://www.ok-bergbahnen.com'),
+    dict(name='Golden Roofpark', resort_name='Axamer Lizum', lat=47.1899, lon=11.2841, z=2080, c='AT', lines='Kicker, Rails und Boxen für alle Stufen', q=66, n=19,
+         web='https://www.axamer-lizum.at/winter/freestyle'),  # Zahl laut Skigebiet
 ]
 PIPE = [(r'superpipe', 'Superpipe'), (r'minipipe|fun ?pipe', 'Minipipe'), (r'halfpipe', 'Halfpipe')]
 
@@ -44,7 +46,7 @@ def main(src, resorts_js, out):
                       lift=bool(o['has_park_lift']), shape=bool(o['daily_shape']), night=bool(o['has_nightpark']), season=season(o['season_window']),
                       web=o.get('website_url') or '', insta=(o.get('instagram_handle') or '').lstrip('@'), src=o['slug'], rough=bool(tmpl), ok=bool(o['wsf_verified'])))
     for e in EXTRA:
-        P.append(dict(name=e['name'], resort=e['resort_name'], c=e['c'], lat=e['lat'], lon=e['lon'], z=e['z'], n=None, kick=None, jib=None, pipe=None, stars=None,
+        P.append(dict(name=e['name'], resort=e['resort_name'], c=e['c'], lat=e['lat'], lon=e['lon'], z=e['z'], n=e.get('n'), kick=None, jib=None, pipe=None, stars=None,
                       lv=None, lift=False, shape=False, night=False, season='', web=e['web'], insta='', src='', rough=True, ok=False, lines=e['lines'], q=e['q']))
     # Zum Skigebiet in der App: Bergpunkt höchstens 12 km entfernt
     for p in P:
@@ -54,7 +56,7 @@ def main(src, resorts_js, out):
     P.sort(key=lambda p: p['name'])
     with open(out, 'w') as f:
         f.write('// Automatisch erzeugt (tools/build_parks.py). Parkdaten: World Snowboard Federation, Snowpark Directory\n')
-        f.write('// (worldsnowboardfederation.org), Stand Dezember 2026; drei Ergänzungen aus OpenStreetMap. rough: Angaben wirken geschätzt.\n')
+        f.write('// (worldsnowboardfederation.org), Stand Dezember 2026; vier Ergänzungen (OpenStreetMap, Skigebiete). rough: Angaben wirken geschätzt.\n')
         f.write('export const PARKS = ' + json.dumps(P, ensure_ascii=False, indent=0) + ';\n')
     print(len(P), 'Parks,', sum(1 for p in P if p['rid']), 'mit Skigebiet in der App,', sum(p['rough'] for p in P), 'grob')
 

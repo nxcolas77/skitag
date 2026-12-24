@@ -1,6 +1,6 @@
 // Karten-Tab, Blick ins Skigebiet (mit Sonnen-Zeitleiste) und Seite für jedes Alpengebiet
 import { loadAreas, loadArea, searchAreas, areaWeather, asResort, DIFF } from './alps.js';
-import { createMap, alive, setAreas, liveRuns, showRuns, sunLayer, bounds, showMe } from './mapview.js';
+import { createMap, forget, alive, setAreas, liveRuns, showRuns, sunLayer, bounds, showMe } from './mapview.js';
 import { sunPos, at } from './sun.js';
 import { snowCast } from './snow.js';
 import { scoreDay, h, sightIndex } from './score.js';
@@ -12,19 +12,40 @@ let X; export const setup = c => { X = c; }; // X: { esc, S, W, LI, score(id, da
 const $ = (s, r = document) => r.querySelector(s), clock = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 const maps = new Set(); // offene Karten: beim Verlassen schließen, sonst geht dem iPhone der Grafikspeicher aus
 export function closeMaps(root) { for (const m of maps) if (!root || !root.isConnected || root.contains(m.getContainer())) { m._stop?.(); m.remove(); maps.delete(m); } }
-export async function openMap(el, o) { const m = await createMap(el, o); if (m) maps.add(m); return m; }
+// Zeit zählt nur, solange die App zu sehen ist (im Hintergrund lädt keine Karte)
+const seen = ms => new Promise(ok => { let t = 0; const i = setInterval(() => { if (!document.hidden && (t += 500) >= ms) { clearInterval(i); ok(); } }, 500); });
+// Öffnet eine Karte. Hängt sie, folgt ein zweiter Versuch, danach ein Fehler. again: baut die Karte neu auf, wenn das iPhone ihr den Grafikspeicher wegnimmt
+export async function openMap(el, o, again) {
+  let err;
+  for (let n = 0; n < 2; n++) {
+    let off = false, raw = null; if (n) el.innerHTML = '';
+    try {
+      const m = await Promise.race([createMap(el, { ...o, off: () => off, made: x => { raw = x; } }), seen(9000).then(() => { throw new Error('Zeit abgelaufen'); })]);
+      if (!m) return null; maps.add(m); guard(el, m, again); return m;
+    } catch (e) { off = true; err = e; forget(); console.warn('Karte:', e); try { raw?.remove(); } catch { /* war nie fertig */ } if (!el.isConnected) return null; }
+  }
+  throw err;
+}
+function guard(el, m, again) {
+  const note = (t, b) => { if (!alive(m) || !el.isConnected || $('.mapnote', el)) return; const d = document.createElement('div'); d.className = 'mapnote'; d.innerHTML = `<p>${t}</p>${again ? `<button class="btn sm">${b}</button>` : ''}`; if (again) d.querySelector('button').onclick = e => { e.stopPropagation(); redo(); }; el.append(d); };
+  const redo = () => { if (!alive(m)) return; m._stop?.(); maps.delete(m); m.remove(); if (el.isConnected) again(); };
+  let ready = false; m.once('idle', () => { ready = true; $('.mapnote', el)?.remove(); });
+  seen(14000).then(() => { if (!ready) note('Die Karte lädt sehr langsam.', 'Neu laden'); });
+  m.on('webglcontextlost', () => seen(1500).then(() => { if (!alive(m) || !m.getCanvas().getContext('webgl2')?.isContextLost()) return; if (again && !(Date.now() - guard.last < 60000)) { guard.last = Date.now(); redo(); } else note('Dem Handy ist der Speicher für die Karte ausgegangen.', 'Neu laden'); }));
+}
 const whenSeen = (el, f) => { const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { o.disconnect(); f(); } }, { rootMargin: '250px' }); o.observe(el); };
-const fail = el => { el.innerHTML = '<p class="sub mapfail">Die Karte lädt gerade nicht. Prüf deine Verbindung.</p>'; };
+export const fail = (el, e, again) => { el.innerHTML = `<div class="mapfail"><p class="sub">Die Karte lädt gerade nicht. Prüf deine Verbindung.</p>${again ? '<button class="btn sm">Nochmal versuchen</button>' : ''}<p class="sub" style="font-size:13px">Grund: ${X.esc(String(e?.message || e || 'unbekannt').slice(0, 140))}</p></div>`; if (again) $('button', el).onclick = x => { x.stopPropagation(); again(); }; };
 const DOT = { b: 'easy', r: 'intermediate', s: 'advanced', x: 'route', u: 'route' };
 
 // Blick ins Skigebiet: 3D-Ausschnitt, Eckdaten, Sonne je Uhrzeit
+export const lookFree = () => { const el = $('#look'), b = el && $('.mapbox', el); if (b && [...maps].some(m => b.contains(m.getContainer()))) { closeMaps(b); b.innerHTML = '<p class="sub mapfail">Karte wird geladen …</p>'; return () => { if (el.isConnected) whenSeen(el, () => lookInit(el, el.dataset.id)); }; } };
 export function lookCard(id) {
   setTimeout(() => { const el = $('#look'); if (el?.dataset.id === id) whenSeen(el, () => lookInit(el, id)); });
   return `<h3 id="blick">Blick ins Skigebiet</h3><div class="card look" id="look" data-id="${X.esc(id)}"><div class="mapbox"><p class="sub mapfail">Karte wird geladen …</p></div><div class="lookinfo"></div></div>`;
 }
 async function lookInit(el, id) {
   const box = $('.mapbox', el), info = $('.lookinfo', el); let A, F, map;
-  try { [A, F] = await Promise.all([loadAreas(), loadArea(id)]); if (!el.isConnected) return; box.innerHTML = ''; map = await openMap(box, { box: A.by[id].box, embed: true, pitch: 50 }); } catch (e) { console.warn(e); if (el.isConnected) fail(box); return; }
+  try { [A, F] = await Promise.all([loadAreas(), loadArea(id)]); if (!el.isConnected) return; box.innerHTML = ''; map = await openMap(box, { box: A.by[id].box, embed: true, pitch: 50 }, () => lookInit(el, id)); } catch (e) { console.warn(e); if (el.isConnected) fail(box, e, () => lookInit(el, id)); return; }
   if (!map) return; const a = A.by[id]; showRuns(map, F);
   const parks = [...new Set(F.parks.map(p => p.name))];
   info.innerHTML = `<div class="seg" role="group" aria-label="Ansicht"><button data-look="runs" aria-pressed="true">Pisten</button><button data-look="sun" aria-pressed="false">Sonnenhänge</button></div>
@@ -57,24 +78,25 @@ async function lookInit(el, id) {
     if (look === 'play' && sun) { if (timer) return stop(); b.textContent = '❚❚ Anhalten'; if (+R.value >= +R.max) R.value = R.min; timer = setInterval(() => { if (!el.isConnected || +R.value >= +R.max) return stop(); R.value = +R.value + 15; draw(); }, 260); }
   });
 }
-const hoursOf = (id, day) => (X.W().by[id]?.[day] || store.get('aw:' + id)?.days?.[day])?.hours;
+const hoursOf = (id, day) => (X.W()?.by[id]?.[day] || store.get('aw:' + id)?.days?.[day])?.hours;
 
 // ---- Karten-Tab ----
-let cam = null, pick = null;
+let cam = null, pick = null, live = null;
+export const repaint = () => { if (live && alive(live.map)) live.go(); };
 export async function mapTab(root, focus) {
   if (focus) { pick = focus; cam = null; }
   root.innerHTML = `<div class="maptop"><input type="search" id="mq" placeholder="Skigebiet in den Alpen suchen" autocomplete="off" aria-label="Skigebiet suchen"><div id="mhits"></div>
     <div class="mapchips"><label class="chip"><select id="mday" aria-label="Tag">${X.dates().map(d => `<option value="${d}" ${d === X.S.date ? 'selected' : ''}>${fmt(d, { weekday: 'short', day: 'numeric', month: 'numeric' })}</option>`).join('')}</select></label><button class="chip" data-map="3d">3D</button><button class="chip" data-map="me" aria-label="Mein Standort">📍</button></div></div>
     <div id="bigmap"><p class="sub mapfail">Karte wird geladen …</p></div><div id="msheet" hidden></div>`;
   const el = $('#bigmap', root), sheet = $('#msheet', root); let A, map;
-  try { A = await loadAreas(); if (!el.isConnected) return; el.innerHTML = ''; const f = pick && A.by[pick]; map = await openMap(el, cam || (f && focus ? { box: f.box, pitch: 50 } : { box: [10, 46.6, 13.4, 48] })); } catch (e) { console.warn(e); if (el.isConnected) fail(el); return; }
+  try { A = await loadAreas(); if (!el.isConnected) return; el.innerHTML = ''; const f = pick && A.by[pick]; map = await openMap(el, cam || (f && focus ? { box: f.box, pitch: 50 } : { box: [10, 46.6, 13.4, 48] }), () => mapTab(root)); } catch (e) { console.warn(e); cam = null; if (el.isConnected) fail(el, e, () => mapTab(root)); return; }
   if (!map) return;
   map._stop = () => { const c = map.getCenter(); cam = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }; };
-  const paint = () => setAreas(map, A, id => X.score(id, X.S.date)); paint(); liveRuns(map, A);
+  const paint = () => setAreas(map, A, id => X.score(id, X.S.date)); paint(); liveRuns(map, A); live = { map, go: () => { paint(); if (pick && !sheet.hidden) open(pick); } };
   const open = async (id, fly) => {
     pick = id; const a = A.by[id]; if (fly) map.fitBounds(bounds(a.box), { padding: { top: 130, bottom: 230, left: 24, right: 24 }, pitch: 50, duration: 1800 });
     sheet.hidden = false; sheet.innerHTML = sheetHtml(a); 
-    try { const { d, s } = await dayFor(a); if (pick === id && sheet.isConnected) sheet.innerHTML = sheetHtml(a, d, s); } catch { const w = $('.swx', sheet); if (pick === id && w) w.textContent = 'Wetter gerade nicht erreichbar.'; }
+    try { const { d, s } = await dayFor(a); if (pick === id && sheet.isConnected) sheet.innerHTML = sheetHtml(a, d, s); } catch { const w = $('.swx', sheet); if (pick === id && w && X.W()) w.textContent = 'Wetter gerade nicht erreichbar.'; }
   };
   map.on('click', e => {
     const p = e.point, box = [[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], q = ls => map.queryRenderedFeatures(box, { layers: ls })[0];
@@ -106,7 +128,7 @@ export async function mapTab(root, focus) {
 }
 async function dayFor(a) {
   const day = X.S.date;
-  if (a.own) { const d = X.W().by[a.id][day]; return { d, s: { score: X.score(a.id, day), parts: { sight: sightIndex(d) } } }; }
+  if (a.own) { const d = X.W()?.by[a.id][day]; if (!d) throw new Error('Wetter fehlt noch'); return { d, s: { score: X.score(a.id, day), parts: { sight: sightIndex(d) } } }; }
   const [w, F] = await Promise.all([areaWeather(a), loadArea(a.id).catch(() => null)]), d = w.days[day]; if (!d) throw new Error('kein Wetter');
   return { d, w, F, s: scoreDay(asResort(a, F?.runs), d, day, X.S.pref, null, null) };
 }

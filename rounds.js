@@ -2,7 +2,7 @@
 import { route, meters, runNo } from './route.js';
 import { loadArea } from './alps.js';
 import { showRuns, showWay, showMe, alive } from './mapview.js';
-import { openMap, closeMaps } from './explore.js';
+import { openMap, closeMaps, fail, lookFree } from './explore.js';
 
 const SHORT = { blau: 'b', rot: 'r', schwarz: 's', route: 'x' }, RANK = { blau: 1, rot: 2, schwarz: 3, route: 4 }, NAMES = { blau: 'blau', rot: 'rot', schwarz: 'schwarz', route: 'Skiroute' };
 const CC = { blau: '#2d7dd2', rot: '#d63a3a', schwarz: '#1b1b1b', route: '#e08a1e' }, rad = Math.PI / 180, de = x => Math.round(x).toLocaleString('de-DE');
@@ -73,11 +73,12 @@ export function open(N, tip, { rid, esc, shut, go }) {
   const draw = () => { if (alive(map) && D[sel]) { showMe(map, null); showWay(map, lines(N, D[sel].steps), { extra: lift, face: true }); } };
   const label = t => { const b = el.querySelector('[data-r=fly]'); if (b) b.textContent = t; }, halt = back => { if (!fly && !back) return; stop(); label('▶ Abfahrt ansehen'); const n = el.querySelector('#pnow'); if (n) n.toggleAttribute('hidden', true); if (back) draw(); };
   info(); if (!el.open) el.showModal(); el.scrollTop = 0;
-  (async () => { const box = el.querySelector('#roundmap'); try { const A = await loadArea(rid); if (!box.isConnected || !el.open) return; box.innerHTML = ''; const [lat, lon] = N.n[N.f[c.li][4][1]], m = await openMap(box, { center: [lon, lat], zoom: 13, pitch: 50, embed: true }); if (!m) return; if (!el.open || !box.isConnected) { closeMaps(box); return; } map = m; m._stop = stop; showRuns(m, A); draw(); m.on('dragstart', () => halt()); } catch (x) { console.warn(x); if (box.isConnected) box.innerHTML = '<p class="mapfail">Die Karte lädt gerade nicht. Prüf deine Verbindung.</p>'; } })();
+  // Nur eine 3D-Karte zugleich: Der Blick ins Skigebiet macht Pause und kommt beim Schließen wieder
+  const back = lookFree(), build = async () => { const box = el.querySelector('#roundmap'); try { const A = await loadArea(rid); if (!box.isConnected || !el.open) return; box.innerHTML = ''; const [lat, lon] = N.n[N.f[c.li][4][1]], m = await openMap(box, { center: [lon, lat], zoom: 13, pitch: 50, embed: true }, build); if (!m) return; if (!el.open || !box.isConnected) { closeMaps(box); return; } map = m; m._stop = stop; showRuns(m, A); draw(); m.on('dragstart', () => halt()); } catch (x) { console.warn(x); if (box.isConnected) fail(box, x, build); } }; build();
   el.onclick = e => { const r = e.target === el ? 'close' : e.target.closest('[data-r]')?.dataset.r; if (r == null) return;
     if (r === 'close') el.close(); else if (r === 'go') { el.close(); go(c); }
     else if (r === 'fly') { if (fly) return halt(true); if (!alive(map)) return label('Karte lädt noch …'); label('■ Anhalten'); el.querySelector('#roundmap').scrollIntoView({ block: 'nearest' }); const n = el.querySelector('#pnow'); n.toggleAttribute('hidden', false); flight(map, D[sel].way, u => { n.setAttribute('x1', u * 320); n.setAttribute('x2', u * 320); }, () => halt(true)); }
     else { halt(); sel = +r; info(); draw(); } };
-  el.onclose = () => { stop(); closeMaps(el); el.innerHTML = ''; map = null; };
+  el.onclose = () => { stop(); closeMaps(el); el.innerHTML = ''; map = null; back?.(); };
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);

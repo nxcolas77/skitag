@@ -32,7 +32,7 @@ function paint() { const c = { ...COLORS, ...store.get('colors', {}) }; for (con
 paint();
 const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`;
 const cls = s => s >= 65 ? 'g' : s >= 45 ? 'm' : 'b';
-const dates = () => { const t = iso(new Date()); return Object.keys(W.by[RESORTS[0].id]).filter(d => d >= t); };
+const dates = () => { const t = iso(new Date()); return W ? Object.keys(W.by[RESORTS[0].id]).filter(d => d >= t) : Array.from({ length: 16 }, (_, i) => addDays(t, i)); };
 
 const ctx = () => ({ W, AV, LI, DR });
 const sc = (r, x, d, pref) => dayScore(ctx(), r, x, d, pref);
@@ -250,7 +250,7 @@ function detail(id) {
   <h3>So kommen die ${s.score} Punkte zustande</h3><div class="card bars">${Object.keys(PREFS[S.pref].w).map(k => `<div class="bar"><span>${N[k]}</span><i style="--p:${Math.round(s.parts[k])}%"></i><span class="num">${Math.round(s.parts[k])}</span></div>`).join('')}${s.f < .995 ? `<p class="sub" style="font-size:14px">Weil nicht alles offen ist: ${s.base} auf ${s.score} Punkte.</p>` : ''}${dr ? `<p class="sub" style="font-size:14px">In der Rangliste kommen für die Anfahrt bis zu 10 Punkte Abzug dazu.</p>` : ''}</div>
   <h3>Pisten</h3><div class="card"><b>Rund ${km} km</b>, ${r.bottom.toLocaleString('de-DE')} bis ${r.top.toLocaleString('de-DE')} m<div class="km"><i class="d-easy" style="--f:${r.km.blau}"></i><i class="d-intermediate" style="--f:${r.km.rot}"></i><i class="d-advanced" style="--f:${r.km.schwarz}"></i></div><p class="sub">${r.km.blau} km blau, ${r.km.rot} km rot, ${r.km.schwarz} km schwarz</p>
   <ul class="runs">${r.runs.map(x => `<li><span><i class="dot d-${x.d}"></i>${esc(x.n)}</span><span>${x.km.toLocaleString('de-DE')} km, ${x.hm} Hm</span></li>`).join('')}</ul></div>
-  <h3>Snowpark</h3><div class="card">${r.park ? `${r.parks.map(esc).join(', ') || 'Vorhanden'}<p class="sub">Ob der Park gerade offen ist, steht beim Skigebiet.</p>` : 'Kein größerer Park bekannt.'}</div>
+  <h3>Snowpark</h3><div class="card">${r.park ? `${r.parks.map(esc).join(', ') || 'Vorhanden'}<p class="sub">Ob der Park gerade offen ist, steht beim Skigebiet.</p>` : r.parks.length ? `Kein großer Snowpark, aber: ${r.parks.map(esc).join(', ')}<p class="sub">Ob gerade offen ist, steht beim Skigebiet.</p>` : 'Das Skigebiet nennt keinen Snowpark.'}</div>
   <h3>Nächste 7 Tage am Berg</h3><div class="card scroll"><table><tr><th>Tag</th><th>Grad</th><th>Sonne</th><th>Schnee</th><th>Böen</th><th>Punkte</th></tr>${D.slice(Math.max(0, Math.min(D.indexOf(S.date) - 1, D.length - 7))).slice(0, 7).map(x => { const y = W.by[id][x]; return `<tr class="${x === S.date ? 'on' : ''}"><td>${fmt(x, { weekday: 'short', day: 'numeric' })}</td><td>${Math.round(y.temp)}°</td><td>${h(y.sun)} h</td><td>${Math.round(y.snowDay)} cm</td><td>${y.gust}</td><td>${sc(r, y, x, S.pref).score}</td></tr>`; }).join('')}</table></div>
   ${nightCard(r.id, d, dr)}${ticketCard(r.id)}
   <h3>Anfahrt</h3><div class="card">${dr ? `<b>${hm(dr.min)}</b> ab ${esc(S.start.name)}, ohne Stau` : 'Fahrzeit gerade nicht verfügbar'}<p class="sub">Schnellste Talstation: ${esc(station(at).text)}, ${at.z.toLocaleString('de-DE')} m</p></div>
@@ -322,7 +322,7 @@ function wayShow(from, note = '') {
   if (!r) { out.innerHTML = `${note}<p class="hint">Kein Weg über Pisten gefunden. Entweder fehlt in den Kartendaten ein Stück, oder du musst hier den Skibus nehmen.</p>`; return; }
   const S2 = r.steps.map(s => stepText(N, s)), lifts = S2.filter(x => x.lift).map(x => x.lift);
   const used = r.steps.filter(s => s.k === 1).map(s => s.f), unknown = used.filter(f => !st.known.has(f)).map(f => N.f[f][1] || 'Lift');
-  out.innerHTML = `${note}<p style="margin-top:14px"><b class="hi">Etwa ${Math.max(1, Math.round(r.sec / 60))} Minute${r.sec < 90 ? '' : 'n'}</b> ${dest.car ? `bis zum Auto an der Talstation ${esc(dest.car)}` : `bis ${esc(dest.kind === 'Pisten' ? 'zur Piste ' + dest.name : dest.park ? 'zum Park ' + dest.name : dest.name)}`}</p>${dest.off > 120 ? `<p class="hint">Der Park ist in der Karte nicht ganz angebunden. Die Route endet rund ${Math.round(dest.off / 50) * 50} m davor, dann nach der Beschilderung.</p>` : ''}
+  out.innerHTML = `${note}<p style="margin-top:14px"><b class="hi">Etwa ${Math.max(1, Math.round(r.sec / 60))} Minute${r.sec < 90 ? '' : 'n'}</b> ${dest.car ? `bis zum Auto an der Talstation ${esc(dest.car)}` : `bis ${esc(dest.kind === 'Pisten' ? 'zur Piste ' + dest.name : dest.park ? 'zum Park ' + dest.name : dest.name)}`}</p>${dest.rough ? '<p class="hint">Die Lage des Parks kennt die App nur ungefähr. Folge am Ende der Beschilderung.</p>' : dest.off > 120 ? `<p class="hint">Der Park ist in der Karte nicht ganz angebunden. Die Route endet rund ${Math.round(dest.off / 50) * 50} m davor, dann nach der Beschilderung.</p>` : ''}
     <ol class="way">${S2.map(x => `<li><span class="ic">${x.icon}</span><span>${esc(x.text)}${x.diff ? ` <i class="tag t-${x.diff === 'Skiroute' ? 'route' : x.diff}">${x.diff}</i>` : ''}</span><small>${x.min} Min</small></li>`).join('')}</ol>
     <div class="mapbox tall" id="waymap">${sketch(N, r, from)}</div><button class="more" data-act="follow">📍 Meinen Standort auf der Karte zeigen</button>
     ${viaClosed ? `<p class="hint"><b>Heute ist laut Skigebiet kein offener Weg dorthin bekannt.</b> Die Route nutzt Gesperrtes: ${esc([...new Set(r.all.filter(s => closed.has(s.f)).map(s => N.f[s.f][1] || (N.f[s.f][0] === 'l' ? 'ein Lift' : 'eine Piste')))].join(', '))}. Frag am Lift oder fahr mit einer Bahn ins Tal.</p>` : ''}
@@ -335,7 +335,7 @@ async function wayMap(rid, r, N) {
   unfollow(); const el = $('#waymap'), old = el.innerHTML;
   try {
     const F = await loadArea(rid); if (!el.isConnected) return; explore.closeMaps($('#wayOut')); explore.closeMaps();
-    el.innerHTML = ''; const m = await explore.openMap(el, { center: [N.n[r.end][1], N.n[r.end][0]], zoom: 12, embed: true }); if (!m) return; el.map = m; m._stop = unfollow;
+    el.innerHTML = ''; const m = await explore.openMap(el, { center: [N.n[r.end][1], N.n[r.end][0]], zoom: 12, embed: true }, () => wayMap(rid, r, N)); if (!m) return; el.map = m; m._stop = unfollow;
     showRuns(m, F); showWay(m, rounds.lines(N, r.all));
   } catch (x) { console.warn(x); if (el.isConnected) el.innerHTML = old; }
 }
@@ -367,11 +367,12 @@ function route() {
   if (page === 'karte') { scrollTo(0, 0); return explore.mapTab($('#map'), focus); }
   if (page === 'ski') { scrollTo(0, 0); return goski.goTab($('#go'), focus); }
   if (page === 'profil') { scrollTo(0, 0); return profil.tab($('#profil')); }
+  if (!W && !id.startsWith('g-')) { const el = $(page === 'home' ? '#home' : '#detail'); el.innerHTML = bootErr ? '<p class="load">Das Wetter konnte nicht geladen werden.<br><br><button class="btn" data-act="reload">Nochmal versuchen</button></p>' : `<p class="load">Wetter für ${RESORTS.length} Skigebiete wird geladen …</p>`; return; }
   if (page === 'home') { home(); scrollTo(0, route.y || 0); return; }
   if (id.startsWith('g-')) { scrollTo(0, 0); return explore.areaPage($('#detail'), id.slice(2)); }
   detail(id); scrollTo(0, 0); if (route.to) { document.getElementById(route.to)?.scrollIntoView(); route.to = null; }
 }
-const back = { esc, S, W: () => W, watch: () => WATCH, LOGO, hm, foot: () => foot(), dates, count: RESORTS.length, score: (id, d) => { const r = RESORTS.find(x => x.id === id), x = W.by[id]?.[d]; return r && x ? sc(r, x, d, S.pref).score : null; } };
+const back = { esc, S, W: () => W, watch: () => WATCH, LOGO, hm, foot: () => foot(), dates, count: RESORTS.length, score: (id, d) => { const r = RESORTS.find(x => x.id === id), x = W?.by[id]?.[d]; return r && x ? sc(r, x, d, S.pref).score : null; } };
 explore.setup(back); goski.setup(back); profil.setup(back);
 
 function settings() {
@@ -393,10 +394,16 @@ function settings() {
   el.onclose = route; if (!el.open) el.showModal();
 }
 async function drive() { try { DR = await loadDrive(S.start); driveErr = false; } catch { DR = null; driveErr = true; } }
+// Karte und Tabs gehen sofort auf. Wetter und Fahrzeiten kommen nach, kein Dienst darf die App aufhalten
+let bootErr = false;
 async function boot(force) {
-  if (!W) $('#home').innerHTML = `<p class="load">Wetter für ${RESORTS.length} Skigebiete wird geladen …</p>`;
-  try { [W, AV, LI] = await Promise.all([loadWeather(force), loadAvalanche(), loadLifts(), drive(), syncWatch()]); route(); }
-  catch { $('#home').innerHTML = '<p class="load">Das Wetter konnte nicht geladen werden.<br><br><button class="btn" data-act="reload">Nochmal versuchen</button></p>'; }
+  const first = !W; bootErr = false; if (first) route();
+  const max = (p, ms, x) => Promise.race([p, new Promise(ok => setTimeout(ok, ms, x))]);
+  try { [W, AV, LI] = await Promise.all([loadWeather(force), max(loadAvalanche(), 6000, {}), max(loadLifts(), 6000, {}), max(drive(), 7000), max(syncWatch(), 3000)]); }
+  catch (e) { console.warn(e); bootErr = true; }
+  const here = location.hash.slice(1).split(':')[0];
+  if (here === 'karte') return explore.repaint(); // offene Karte stehen lassen, nur neu einfärben
+  if (first || !here) route(); // laufendes Navi oder Go Skiing nicht unterbrechen
 }
 
 document.addEventListener('click', async e => {
