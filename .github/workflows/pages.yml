@@ -18,7 +18,8 @@ jobs:
         run: |
           curl -sf "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/lifts.json" -o alt.json && python3 -m json.tool alt.json >/dev/null && mv alt.json lifts.json || rm -f alt.json
           H=$(TZ=Europe/Vienna date +%-H)
-          if [ "$H" -ge 7 ] && [ "$H" -lt 16 ] || [ ! -f lifts.json ] || [ "$(python3 -c "import json;print(len(json.load(open('lifts.json'))))")" -lt 24 ]; then python3 tools/lifts.py lifts.json || true; fi
+          if [ "$H" -ge 7 ] && [ "$H" -lt 16 ] || [ ! -f lifts.json ] || [ "$(python3 -c "import json;print(len(json.load(open('lifts.json'))))")" -lt 24 ]; then python3 tools/lifts.py lifts.json || true
+          else python3 tools/lifts.py neu.json && python3 tools/snow_only.py lifts.json neu.json || true; fi
       - name: Probeabruf bei Handstart, wird nicht veröffentlicht
         if: github.event_name == 'workflow_dispatch'
         run: python3 tools/lifts.py /tmp/probe.json
