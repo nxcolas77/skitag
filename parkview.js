@@ -1,4 +1,5 @@
 // Snowpark-Ansicht: Rangliste der Parks im Alpenraum nach Ausstattung, Wetter am Park und Fahrzeit.
+import { RESORTS } from './resorts.js';
 import { PARKS } from './parks.js';
 import { lerp, sightIndex, windchill, veil } from './score.js';
 import { snowCast } from './snow.js';
@@ -22,11 +23,13 @@ export async function loadParkWeather(force) {
   } catch (e) { if (c) return { ...c, stale: true }; throw e; }
 }
 
-// Fahrzeit ab Start zu jedem Park (bis zur Straße, die dem Park am nächsten ist)
+// Fahrzeit ab Start zu jedem Park: bei Gebieten der App bis zur schnellsten Talstation, sonst bis zur nächsten Straße am Park.
+// (Direkt zum Park führt die Route sonst über gesperrte Forststraßen den Berg hinauf.)
 export async function loadParkDrive(s) {
-  const key = `pdrive:${PARKS.length}:${s.lat},${s.lon}`, c = store.get(key); if (c) return c;
-  const j = await get(`https://router.project-osrm.org/table/v1/driving/${s.lon},${s.lat};${PARKS.map(p => p.lon + ',' + p.lat).join(';')}?sources=0&annotations=duration`);
-  const out = {}; PARKS.forEach((p, i) => { const m = j.durations[0][i + 1]; if (m != null) out[p.id] = Math.round(m / 60); });
+  const key = `pdrive2:${PARKS.length}:${s.lat},${s.lon}`, c = store.get(key); if (c) return c;
+  const pts = PARKS.flatMap(p => (RESORTS.find(r => r.id === p.rid)?.access || [p]).map(a => ({ id: p.id, lat: a.lat, lon: a.lon })));
+  const out = {}, J = await Promise.all([0, 1].map(k => pts.filter((_, i) => i % 2 === k)).map(async L => [L, await get(`https://router.project-osrm.org/table/v1/driving/${s.lon},${s.lat};${L.map(p => p.lon + ',' + p.lat).join(';')}?sources=0&annotations=duration`)]));
+  for (const [L, j] of J) L.forEach((p, i) => { const m = j.durations[0][i + 1]; if (m != null) out[p.id] = Math.min(out[p.id] ?? 1e9, Math.round(m / 60)); });
   store.set(key, out); return out;
 }
 
