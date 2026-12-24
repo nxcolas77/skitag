@@ -11,9 +11,10 @@ import { loadNet, nearest, allPlaces, carNodes, route as findRoute, stepText, sk
 import { MIX, loadParkWeather, loadParkDrive, rankParks, featText, stars, SOURCE } from './parkview.js';
 import * as explore from './explore.js';
 import * as goski from './goski.js';
+import * as profil from './profil.js';
 import { showWay, showRuns, showMe, alive } from './mapview.js';
 import { loadArea, modelDepth } from './alps.js';
-import { NIGHT, nightOn, nightRate, dayText as nightDays } from './night.js';
+import { NIGHT, nightOn, unsure, nightRate, dayText as nightDays } from './night.js';
 import { TICKETS, PASSES, CHECKED, SEASON, euro, ticketShort } from './tickets.js';
 import { store, iso, addDays, loadWeather, loadAvalanche, loadDrive, loadLifts, latestDanger, dangerFor, searchPlace } from './api.js';
 
@@ -167,7 +168,7 @@ function nightHint() {
     .filter(x => x.n && x.r && x.d && (!x.dr || x.dr.min <= S.max1)).sort((a, b) => (a.dr?.min ?? 999) - (b.dr?.min ?? 999)).slice(0, 2).map(({ id, n, r, d, dr }) => {
     const e = nightRate(d.eve), go = nightLeave(n, dr);
     return `<button class="night" data-open="${id}" data-to="night"><small>Am Abend: Nachtskifahren</small><b>${esc(r.name)}${n.where ? ` (${esc(n.where)})` : ''}, ${n.from} bis ${n.to} Uhr</b>
-      <span>${e ? `<b class="hi">${e.t}</b>${e.minus.length ? ` (${esc(e.minus.join(', '))})` : ''} · ` : ''}${Math.round(d.eve.temp)} °C${e?.minus.some(x => x.startsWith('Böen')) ? '' : `, Böen ${d.eve.gust} km/h`}${dr ? ` · ${hm(dr.min)} Fahrt` : ''}${go ? `, los um ${go} Uhr` : ''} · ${nightPrice(n)}</span></button>`;
+      <span>${e ? `<b class="hi">${e.t}</b>${e.minus.length ? ` (${esc(e.minus.join(', '))})` : ''} · ` : ''}${Math.round(d.eve.temp)} °C${e?.minus.some(x => x.startsWith('Böen')) ? '' : `, Böen ${d.eve.gust} km/h`}${dr ? ` · ${hm(dr.min)} Fahrt` : ''}${go ? `, los um ${go} Uhr` : ''} · ${nightPrice(n)}${unsure(n, S.date) ? ' · <b class="hi">Start noch nicht bestätigt</b>, vorher nachsehen' : ''}</span></button>`;
   }).join('');
 }
 function nightCard(id, d, dr) {
@@ -177,8 +178,8 @@ function nightCard(id, d, dr) {
   const show = on ? [on] : phase.length ? phase : all.filter((x, i) => all.findIndex(y => y.where === x.where) === i), n = show[0];
   const e = nightRate(d.eve), go = on && nightLeave(on, dr);
   return `<h3 id="night">Nachtskifahren</h3><div class="card">${show.map(x => `<p><b>${nightDays(x.days)}, ${x.from} bis ${x.to} Uhr</b> auf der ${esc(x.run)}</p>`).join('')}
-    ${!phase.length ? `<p class="sub" style="font-size:14px">Flutlicht-Saison: ${all.map(x => `${+x.start.slice(3)}.${+x.start.slice(0, 2)}. bis ${+x.end.slice(3)}.${+x.end.slice(0, 2)}.`).filter((x, i, a) => a.indexOf(x) === i).join(', ')}</p>` : ''}
-    ${on && e ? `<p style="margin-top:8px">An diesem Abend: <b class="hi">${e.t}</b>. ${esc(cap([...e.minus, ...e.plus].join(', ') || 'ruhiges Wetter'))}, ${Math.round(d.eve.temp)} °C${[...e.minus, ...e.plus].some(x => x.startsWith('Böen')) ? '' : `, Böen bis ${d.eve.gust} km/h`}.${go ? ` Losfahren um ${go} Uhr, mit Feierabendverkehr gerechnet.` : ''}</p>` : `<p class="sub" style="font-size:14px">An diesem Tag gibt es kein Flutlicht.</p>`}
+    ${!phase.length ? `<p class="sub" style="font-size:14px">Flutlicht-Saison: ${all.map(x => `${x.maybe ? 'voraussichtlich ab Anfang Januar' : `${+x.start.slice(3)}.${+x.start.slice(0, 2)}.`} bis ${+x.end.slice(3)}.${+x.end.slice(0, 2)}.`).filter((x, i, a) => a.indexOf(x) === i).join(', ')}</p>` : ''}
+    ${on && unsure(on, S.date) ? '<p class="hi">Der Start ist noch nicht bestätigt. Schau vor der Fahrt beim Skigebiet nach.</p>' : ''}${on && e ? `<p style="margin-top:8px">An diesem Abend: <b class="hi">${e.t}</b>. ${esc(cap([...e.minus, ...e.plus].join(', ') || 'ruhiges Wetter'))}, ${Math.round(d.eve.temp)} °C${[...e.minus, ...e.plus].some(x => x.startsWith('Böen')) ? '' : `, Böen bis ${d.eve.gust} km/h`}.${go ? ` Losfahren um ${go} Uhr, mit Feierabendverkehr gerechnet.` : ''}</p>` : `<p class="sub" style="font-size:14px">An diesem Tag gibt es kein Flutlicht.</p>`}
     ${n.price ? `<p class="sub" style="margin:8px 0 0">Abendkarte</p><ul class="kit"><li><span>Erwachsene</span><b>${euro(n.price[0])}</b></li><li><span>Jugend</span><b>${euro(n.price[1])}</b></li><li><span>Kind</span><b>${euro(n.price[2])}</b></li></ul>` : ''}
     <p class="sub" style="font-size:13.5px">${esc(n.note)} Ob das Flutlicht wirklich läuft, steht beim <a href="${esc(n.url)}" target="_blank" rel="noopener">Skigebiet</a>.</p></div>`;
 }
@@ -349,22 +350,23 @@ function wayGps() {
   }, () => { out.innerHTML = '<p class="hint">Standort nicht erlaubt. Das änderst du unter Einstellungen, Datenschutz, Ortungsdienste. Oder wähle oben eine Hütte oder Bergstation.</p>'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
 
-const ICON = { home: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.500l1.200-6L3.300 9.300l6.100-.7z"/>', karte: '<path d="M3 19l6-11 4 6.500 2.500-3.500L21 19z"/>', ski: '<path d="M5 4l12 16M9 3l11 15M4 20.500c5 1 11 .5 16-1.500"/>' };
-const TABS = { home: 'Empfehlung', karte: 'Karte', ski: 'Go Skiing' };
+const ICON = { home: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.500l1.200-6L3.300 9.300l6.100-.7z"/>', karte: '<path d="M3 19l6-11 4 6.500 2.500-3.500L21 19z"/>', ski: '<path d="M5 4l12 16M9 3l11 15M4 20.500c5 1 11 .5 16-1.500"/>', profil: '<circle cx="12" cy="8" r="4"/><path d="M4 20.500c.8-4.300 4-6.500 8-6.500s7.200 2.200 8 6.500z"/>' };
+const TABS = { home: 'Empfehlung', karte: 'Karte', ski: 'Go Skiing', profil: 'Profil' };
 function route() {
   const D = dates(); if (!D.includes(S.date)) S.date = D[1] || D[0];
-  const id = decodeURIComponent(location.hash.slice(1)), [tab, focus] = id.split(':'), page = tab === 'karte' || tab === 'ski' ? tab : id ? 'detail' : 'home'; if (page !== 'detail') TAB = page;
+  const id = decodeURIComponent(location.hash.slice(1)), [tab, focus] = id.split(':'), page = tab === 'karte' || tab === 'ski' || tab === 'profil' ? tab : id ? 'detail' : 'home'; if (page !== 'detail') TAB = page;
   explore.closeMaps(); unfollow();
-  for (const [el, on] of [['#home', page === 'home'], ['#detail', page === 'detail'], ['#map', page === 'karte'], ['#go', page === 'ski']]) { $(el).hidden = !on; if (!on && el !== '#home') $(el).innerHTML = ''; }
+  for (const [el, on] of [['#home', page === 'home'], ['#detail', page === 'detail'], ['#map', page === 'karte'], ['#go', page === 'ski'], ['#profil', page === 'profil']]) { $(el).hidden = !on; if (!on && el !== '#home') $(el).innerHTML = ''; }
   $('#tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button data-tab="${k}" ${k === TAB ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${t}</button>`).join('');
   if (page === 'karte') { scrollTo(0, 0); return explore.mapTab($('#map'), focus); }
-  if (page === 'ski') { scrollTo(0, 0); return goski.goTab($('#go')); }
+  if (page === 'ski') { scrollTo(0, 0); return goski.goTab($('#go'), focus); }
+  if (page === 'profil') { scrollTo(0, 0); return profil.tab($('#profil')); }
   if (page === 'home') { home(); scrollTo(0, route.y || 0); return; }
   if (id.startsWith('g-')) { scrollTo(0, 0); return explore.areaPage($('#detail'), id.slice(2)); }
   detail(id); scrollTo(0, 0); if (route.to) { document.getElementById(route.to)?.scrollIntoView(); route.to = null; }
 }
 const back = { esc, S, W: () => W, watch: () => WATCH, LOGO, hm, foot: () => foot(), dates, count: RESORTS.length, score: (id, d) => { const r = RESORTS.find(x => x.id === id), x = W.by[id]?.[d]; return r && x ? sc(r, x, d, S.pref).score : null; } };
-explore.setup(back); goski.setup(back);
+explore.setup(back); goski.setup(back); profil.setup(back);
 
 function settings() {
   const opt = v => [60, 90, 120, 150, 180, 210, 240, 300].map(m => `<option value="${m}" ${m === v ? 'selected' : ''}>${hm(m)}</option>`).join('');

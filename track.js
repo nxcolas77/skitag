@@ -44,3 +44,5 @@ export function season(D) {
   const sum = k => D.reduce((s, d) => s + (d[k] || 0), 0), best = f => D.reduce((m, d) => !m || f(d) > f(m) ? d : m, null);
   return { days: new Set(D.map(d => d.date)).size, km: Math.round(sum('km') * 10) / 10, hm: sum('hm'), runs: sum('runs'), sunH: Math.round(sum('sunH') * 10) / 10, areas: new Set(D.map(d => d.area).filter(Boolean)).size, steep: best(d => d.steep?.deg || 0), fast: best(d => d.top || 0) };
 }
+// Saison läuft von August bis Juli
+export const seasonOf = d => { const y = +d.slice(0, 4) - (+d.slice(5, 7) < 8 ? 1 : 0); return `${y}/${String(y + 1).slice(2)}`; };
